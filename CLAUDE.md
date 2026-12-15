@@ -27,6 +27,7 @@ Map generator (maps stored in localStorage), map size, settings sliders (`INNST`
 - The host starts every game for both: a `start` message starts the guest's game at once (`gaInn`), with no click needed. After a game, and from the pause menu, the host has «Nytt spill for begge» and «Tilbake til menyen (for begge)» (`meny` message). The guest waits. A guest that reconnects (for example after a reload) replaces the old connection.
 - The host is authoritative: it runs the robots and hit detection, and sends `verden` 20 times a second. The guest sends `pos` and shows the robots as puppets.
 - Shared random seed: `reset(fro)`. Messages: start, meny, pos, verden, kast, plukk (krystall/boks/gave/nokkel/kiste/utnokkel), skade, dropp (`hva:'ut'` = the golden key), msg, laasOpp, ut. The boss is the last robot in its floor's `roboter`, so the indices in `verden` match on both machines.
+- In samarbeid the map (`drawMap`) shows the other player as an arrow in their color, and cells they have seen are marked on your map too (`markSeen` runs on `andre`'s position in `nettOppdater`). Not in konkurranse.
 - It does not work inside the claude.ai artifact view, because the sandbox blocks WebRTC and pointer lock. It does work from a downloaded file or a real website.
 
 ## Code notes

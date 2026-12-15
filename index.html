@@ -1614,13 +1614,14 @@ function updateVenn(dt) {
 }
 
 // ---------- Kart (R) og ting (E) ----------
-function markSeen() {
-  const px = toCell(player.x), pz = toCell(player.z);
+function markSeen(lv = cur, wx = player.x, wz = player.z) {   // også brukt for medspilleren i samarbeid
+  const px = toCell(wx), pz = toCell(wz);
   for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
-    const x = px + dx, z = pz + dz; if (x < 0 || z < 0 || x >= cur.w || z >= cur.h) continue;
-    if ((Math.abs(dx) <= 1 && Math.abs(dz) <= 1) || sees(cur, player.x, player.z, center(x), center(z))) cur.sett.add(z * cur.w + x);
+    const x = px + dx, z = pz + dz; if (x < 0 || z < 0 || x >= lv.w || z >= lv.h) continue;
+    if ((Math.abs(dx) <= 1 && Math.abs(dz) <= 1) || sees(lv, wx, wz, center(x), center(z))) lv.sett.add(z * lv.w + x);
   }
 }
+const visMedspiller = () => iNett() && NETT.modus === 'samarbeid';
 function drawMap() {
   const lv = cur, c = $('kartC'), S = 24;
   if (c.width !== lv.w * S || c.height !== lv.h * S) { c.width = lv.w * S; c.height = lv.h * S; }
@@ -1635,9 +1636,16 @@ function drawMap() {
       if (dr.t === 1) g.fillRect(x * S + S / 2 - tk / 2, z * S + 3, tk, S - 6); else g.fillRect(x * S + 3, z * S + S / 2 - tk / 2, S - 6, tk); }
   }
   if (BOSS.harUt && BOSS.ut && BOSS.ut.lv === lv) { g.fillStyle = '#3cf08a'; g.font = 'bold 13px Nunito, sans-serif'; g.fillText('UT', BOSS.ut.x / C * S, BOSS.ut.z / C * S); }
+  if (visMedspiller() && andre.et === lv.key) {   // medspilleren: pil i sin farge med navn
+    const farge = '#' + andre.m.userData.mat.color.getHexString();
+    g.save(); g.translate(andre.x / C * S, andre.z / C * S);
+    g.fillStyle = farge; g.font = 'bold 12px Nunito, sans-serif'; g.fillText(andre.navn, 0, -16);
+    g.rotate(-andre.yaw); g.strokeStyle = '#000'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.stroke(); g.fill(); g.restore();
+  }
   g.save(); g.translate(player.x / C * S, player.z / C * S); g.rotate(-player.yaw); g.fillStyle = '#fff';
   g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore();
-  $('kartT').textContent = 'Kart: ' + lv.def.navn;
+  $('kartT').textContent = 'Kart: ' + lv.def.navn + (visMedspiller() && L[andre.et] && andre.et !== lv.key ? ` (${andre.navn} er i ${L[andre.et].def.navn})` : '');
 }
 function drawInv() {
   $('invL').innerHTML = `<div class="rad"><i class="ic hj"></i>Hjerter<b>${player.hjerter}</b></div>
@@ -2327,6 +2335,8 @@ function nettOppdater(dt) {
   const aktiv = iNett();
   andre.m.visible = aktiv && !!cur && andre.et === (UTE.aktiv ? 'ute' : cur.key);
   if (!aktiv || !cur) return;
+  andre.seenT = (andre.seenT || 0) - dt;   // samarbeid: det medspilleren ser, kommer også på ditt kart
+  if (andre.seenT <= 0 && visMedspiller() && L[andre.et] && (state === 'spill' || state === 'pause')) { markSeen(L[andre.et], andre.x, andre.z); andre.seenT = .2; }
   const k = 1 - Math.exp(-14 * dt), p = andre.m.position;
   p.x += (andre.x - p.x) * k; p.y += (andre.y - p.y) * k; p.z += (andre.z - p.z) * k; andre.m.rotation.y = turn(andre.m.rotation.y, andre.yaw + Math.PI, k);
   if (erGjest()) { const q = 1 - Math.exp(-12 * dt);   // robotene glir mot posisjonene fra verten
