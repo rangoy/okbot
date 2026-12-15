@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OK-bot i det glemte huset</title>
+<meta name="claude:search" content="OK-bot i det glemte huset er et 3D-spill med flere etasjer, kartgenerator, spøkelser, juletre med gaver, hjerter, bakgrunnsmusikk og innstillinger, i førsteperson i nettleseren, laget med Three.js. Spilleren går rundt i et møblert hus og en mørk kjeller med WASD og mus, som i Minecraft, og skal finne fem grønne krystaller mens en skummel robot med røde øyne jakter. Du kan kaste bokser på roboten til den mister alle liv, velge farger på robotene, og hjelperoboten Ok-bot følger deg.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lekent og litt skummelt, som et ordentlig indie-spill for barn
+   IDEA: en spillkonsoll-meny som ligger over et levende 3D-hus
+   PICTURE: selve 3D-spillet fyller hele skjermen
+   COLOUR and TYPE: nesten svart, krystallgrønn, alarmrød; Lilita One + Nunito
+   LAYOUT: fullskjerm-lerret, HUD i hjørnene, meny og paneler i midten */
+:root{color-scheme:dark;--bg:#0b1012;--ink:#eef6f0;--dim:#a3b8b0;--gem:#3cf08a;--red:#ff3b3b;--panel:rgba(9,14,16,.9)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+kbd{display:inline-block;min-width:26px;padding:1px 7px;border-radius:6px;background:#1c2628;border:1px solid #34464c;border-bottom-width:3px;color:var(--ink);font:800 13px Nunito,sans-serif;text-align:center}
+</style>
+</head>
+<body>
+
+<style>
+#game,#game canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hud{position:fixed;pointer-events:none;z-index:2}
+#vign{inset:0;background:radial-gradient(ellipse at center,transparent 48%,rgba(0,0,0,.62) 100%)}
+#au{inset:0;background:rgba(255,0,0,.38);opacity:0;transition:opacity .45s}
+#hjerter{color:#ff4d5e;font-size:20px;letter-spacing:2px;line-height:1}#hjerter i{font-style:normal;color:rgba(255,255,255,.18)}
+.venstre{display:flex;gap:10px;flex-wrap:wrap}
+.chip[hidden]{display:none}
+#boksChip{gap:6px;padding:5px 8px}#boksChip span{display:flex;align-items:center;gap:6px;padding:3px 7px;border-radius:8px;border:2px solid transparent}
+#boksChip span.valgt{border-color:#fff;background:rgba(255,255,255,.08)}
+#boksChip i{width:11px;height:16px;border-radius:3px;display:block;box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+#fare{inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,30,30,.6));opacity:0;transition:opacity .2s}
+#top{top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 14px;font-weight:800;display:flex;gap:12px;align-items:center}
+.gems{display:flex;gap:7px}.gems i{width:13px;height:13px;transform:rotate(45deg);border:2px solid var(--gem);display:block;opacity:.45}
+.gems i.on{background:var(--gem);opacity:1;box-shadow:0 0 10px var(--gem)}
+#cross{top:50%;left:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.85);display:none}
+body.spiller #cross{display:block}
+#msg{bottom:60px;left:50%;transform:translate(-50%,8px);width:max-content;max-width:min(680px,90vw);text-align:center;background:var(--panel);padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:.25s}
+#msg.on{opacity:1;transform:translate(-50%,0)}
+#plukk{top:calc(50% + 28px);left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid rgba(255,255,255,.18);padding:5px 12px;border-radius:10px;font-weight:800;font-size:14px;display:none;white-space:nowrap}
+#plukk.on{display:block}
+#laas{top:64px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid rgba(245,197,66,.4);color:#f5c542;padding:6px 14px;border-radius:10px;font-weight:800;font-size:14px;display:none;text-align:center;max-width:90vw}
+body.spiller.ulast #laas{display:block}
+#hint{bottom:14px;left:14px;right:14px;font-size:13px;color:var(--dim);display:flex;flex-wrap:wrap;gap:6px 14px}
+.panel{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:18px 20px;display:none;pointer-events:none;max-width:92vw}
+.panel.on{display:block}
+.panel h2{margin:0 0 10px;font:400 26px 'Lilita One',sans-serif;letter-spacing:.5px}
+.panel small{color:var(--dim);display:block;margin-top:8px}
+#kartC{display:block;width:min(560px,86vw);height:auto;border-radius:8px;image-rendering:pixelated}
+.rad{display:flex;gap:12px;align-items:center;padding:7px 0;min-width:270px;border-top:1px solid rgba(255,255,255,.07)}
+.rad b{margin-left:auto}
+#nokkelChip{gap:6px}#nokkelChip svg{width:22px;height:14px;display:block}
+.ic{width:18px;height:18px;display:inline-block;border-radius:4px;flex:none}
+.ic.lykt{background:#f5c542;border-radius:50%}.ic.boks{background:#c23b2b;width:14px;border-radius:3px}.ic.gem{background:var(--gem);transform:rotate(45deg) scale(.8)}.ic.rob{background:var(--red);border-radius:3px}.ic.solv{background:#d8dde3;width:14px;border-radius:3px}.ic.gull{background:#f2c14e;width:14px;border-radius:3px}.ic.hj{background:#ff4d5e;border-radius:50% 50% 4px 50%;transform:rotate(45deg) scale(.8)}
+@media(max-width:600px){#hint{display:none}}
+#seier{top:70px;left:50%;transform:translateX(-50%);width:min(560px,90vw);background:var(--panel);border:1px solid rgba(60,240,138,.35);border-radius:16px;padding:12px 20px;text-align:center;display:none;transition:opacity .4s}
+#seier.on{display:block}
+#seier h2{margin:0;font:400 34px 'Lilita One',sans-serif;letter-spacing:.5px;color:var(--gem);text-shadow:0 0 18px rgba(60,240,138,.5)}
+#seier p{margin:6px 0 4px}#seier small{color:var(--dim);font-weight:700}
+#seier.liten{padding:6px 14px;width:auto}#seier.liten p{display:none}#seier.liten h2{font-size:20px}
+body.seier #hint,body.seier #cross{display:none!important}
+/* Berøringsskjerm: styrespak til venstre, se med høyre tommel, knapper nede til høyre */
+#game canvas{touch-action:none}
+#touch{display:none}
+body.touch.spiller #touch{display:block}
+body.touch #hint,body.touch #laas,body.touch #cross{display:none!important}
+#touch button{position:fixed;z-index:3;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+  border:2px solid rgba(255,255,255,.22);background:rgba(9,14,16,.55);color:var(--ink);border-radius:50%;font:800 13px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0}
+#touch button.inne{background:rgba(60,240,138,.3);border-color:var(--gem)}
+#touch button b{font-size:22px;line-height:1}
+#tKast{right:calc(18px + env(safe-area-inset-right));bottom:calc(26px + env(safe-area-inset-bottom));width:84px;height:84px;border-color:rgba(255,90,90,.6)!important}
+#tHopp{right:calc(112px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:64px;height:64px}
+#tPlukk{right:calc(26px + env(safe-area-inset-right));bottom:calc(122px + env(safe-area-inset-bottom));width:64px;height:64px;opacity:.45}
+#tPlukk.klar{opacity:1;border-color:var(--gem);box-shadow:0 0 14px rgba(60,240,138,.6)}
+#tBoks{right:calc(106px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom));width:52px;height:52px}
+#tBoks i{width:12px;height:18px;border-radius:3px;display:block}
+.tsma{top:auto;width:46px!important;height:46px!important;border-radius:12px!important;font-size:18px!important}
+#tPause{right:calc(14px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom))}
+#tKart{right:calc(66px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom))}
+#tTing{right:calc(118px + env(safe-area-inset-right));bottom:calc(220px + env(safe-area-inset-bottom))}
+#stikk{position:fixed;z-index:2;pointer-events:none;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(9,14,16,.3);display:none}
+#stikk.on{display:block}
+#stikkKnott{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:rgba(238,246,240,.45)}
+#stikk.lop{border-color:var(--gem)}
+.kun-touch{display:none}
+body.touch .kun-touch{display:block}
+body.touch .ktab{display:none}
+</style>
+<div id="game"></div>
+<div class="hud" id="vign"></div>
+<div class="hud" id="fare"></div>
+<div class="hud" id="au"></div>
+<div class="hud" id="top">
+  <div class="venstre"><div class="chip">Krystaller <span class="gems" id="gems"></span> <span id="gemTxt">0/5</span></div><div class="chip" id="hjerter" aria-label="Hjerter"></div><div class="chip" id="boksChip" aria-label="Bokser"></div><div class="chip" id="nokkelChip" aria-label="Nøkler" hidden></div></div>
+  <div class="venstre"><div class="chip" id="fps" hidden></div><div class="chip" id="andreChip" hidden></div><div class="chip" id="malChip" hidden></div><div class="chip" id="etasje">Huset</div></div>
+</div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="msg"></div>
+<div class="hud" id="plukk"></div>
+<div class="hud" id="seier"><h2 id="seierT"></h2><p id="seierP"></p><small id="seierS"></small></div>
+<div class="hud" id="laas">Klikk i spillet for å låse musa</div>
+<div class="hud" id="hint">
+  <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> gå</span><span>Mus: se</span><span><kbd>Shift</kbd> løp</span>
+  <span><kbd>Mellomrom</kbd> hopp</span><span>Klikk: kast boks</span><span>Høyreklikk: plukk opp</span><span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> velg boks</span><span><kbd>E</kbd> ting</span><span><kbd>R</kbd> kart</span><span><kbd>Esc</kbd> pause</span>
+</div>
+<div class="panel" id="inv"><h2>Det du bærer</h2><div id="invL"></div><small>Trykk E for å lukke</small></div>
+<div class="panel" id="kart"><h2 id="kartT">Kart</h2><canvas id="kartC"></canvas><small>Hvit pil = deg · ▼▲ = trapp · farget strek = låst dør · R lukker</small></div>
+<div id="touch">
+  <div id="stikk"><div id="stikkKnott"></div></div>
+  <button type="button" id="tKast" aria-label="Kast boks"><b>💥</b>Kast</button>
+  <button type="button" id="tHopp" data-ute="1" aria-label="Hopp"><b>⤒</b>Hopp</button>
+  <button type="button" id="tPlukk" aria-label="Plukk opp"><b>✋</b>Plukk</button>
+  <button type="button" id="tBoks" aria-label="Bytt boks"><i></i>Boks</button>
+  <button type="button" id="tPause" class="tsma" data-ute="1" aria-label="Pause">❚❚</button>
+  <button type="button" id="tKart" class="tsma" aria-label="Kart">🗺</button>
+  <button type="button" id="tTing" class="tsma" aria-label="Det du bærer">🎒</button>
+</div>
+
+<style>
+#ov{position:fixed;inset:0;z-index:5;display:flex;justify-content:center;align-items:flex-start;padding:16px;background:rgba(5,9,10,.55);backdrop-filter:blur(4px);overflow:auto}
+#ov.skjult{display:none}
+.kort{margin:auto 0;width:min(620px,100%);background:var(--panel);border:1px solid rgba(60,240,138,.28);border-radius:20px;padding:clamp(20px,4vw,32px);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.kort h1{margin:0;font:400 clamp(48px,10vw,76px)/1 'Lilita One',sans-serif;color:var(--gem);text-shadow:0 0 26px rgba(60,240,138,.45)}
+.under{font:400 clamp(22px,4.5vw,32px)/1.1 'Lilita One',sans-serif;color:#f5c542;margin-top:4px}
+.kort h1.rod{color:var(--red);text-shadow:0 0 26px rgba(255,59,59,.45)}
+.kort p{color:var(--dim);margin:12px 0 16px;font-size:17px}
+.ktab{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:0 0 20px;font-size:15px}
+.ktab div{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+button.stor{font:400 22px 'Lilita One',sans-serif;letter-spacing:.5px;background:var(--gem);color:#06210f;border:0;border-radius:14px;padding:12px 30px;min-height:48px;cursor:pointer;box-shadow:0 4px 0 #1a9c55}
+button.stor:active{transform:translateY(2px);box-shadow:0 2px 0 #1a9c55}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.note{font-size:13px;color:var(--dim);margin-top:12px}
+.ekstra{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08);display:grid;gap:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.nett{display:grid;gap:8px;padding:12px 14px;border-radius:12px;background:rgba(60,240,138,.06);border:1px solid rgba(60,240,138,.2)}
+#nettKode{font:800 18px Nunito,sans-serif;letter-spacing:3px;text-transform:uppercase;background:#1c2628;color:var(--ink);border:1px solid #34464c;border-radius:10px;padding:8px 12px;min-height:44px;flex:1 1 180px}
+#nettKode::placeholder{letter-spacing:0;font-weight:700;font-size:15px;text-transform:none;color:var(--dim)}
+button.stor:disabled{opacity:.5;cursor:default}
+.gems i.on2{background:#ff9a3c;border-color:#ff9a3c;opacity:1}
+.kartvalg{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select{font:700 15px Nunito,sans-serif;background:#1c2628;color:var(--ink);border:1px solid #34464c;border-radius:10px;padding:8px 10px;min-height:44px;flex:1 1 200px}
+button.liten{font:800 15px Nunito,sans-serif;background:#1c2628;color:var(--ink);border:1px solid #34464c;border-radius:10px;padding:8px 14px;min-height:44px;cursor:pointer}
+button.liten.gronn{background:var(--gem);color:#06210f;border-color:var(--gem)}
+button.liten:disabled{opacity:.4;cursor:default}
+#forh{width:100%;height:auto;display:block;border-radius:8px;background:#05090a;image-rendering:pixelated}
+.farger{display:grid;gap:10px}
+details.innst summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center;font-size:16px}
+#innstL{display:grid;gap:4px}
+.irad{display:grid;grid-template-columns:minmax(0,1fr) 160px 3em;gap:10px;align-items:center;font-size:15px;color:var(--dim)}
+.irad input{accent-color:var(--gem);width:100%;height:36px}.irad output{text-align:right;font-weight:800;color:var(--ink)}
+.chkrad{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:8px;color:var(--dim);font-size:15px}
+.frad{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.frad span{width:9.5em;font-weight:800;font-size:15px}
+.sw{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25);padding:0}
+.sw.valgt{border-color:#fff;box-shadow:0 0 0 2px var(--gem),inset 0 -5px 0 rgba(0,0,0,.25)}
+.chk{display:flex;gap:8px;align-items:center;cursor:pointer}.chk input{accent-color:var(--gem);width:20px;height:20px}
+@media(max-width:520px){.ktab{grid-template-columns:minmax(0,1fr)}.frad span{width:100%}.irad{grid-template-columns:minmax(0,1fr) 110px 2.6em}}
+</style>
+<div id="ov"><div class="kort"><div id="ovInner">
+  <h1>OK-bot</h1><div class="under">i det glemte huset</div>
+  <p>Du er et menneske i et forlatt hus med kjeller og to etasjer. Sammen med hjelperoboten Ok-bot skal du finne de grønne krystallene, som er gjemt i alle etasjene. I kjelleren går en skummel robot: treff den med bokser! I 1. etasje bor et snilt spøkelse med krone, men spøkelsene lenger oppe er slemme. Lys på dem med lommelykta! Under juletreet ligger det gaver. Når du har alle krystallene, må du finne den gjemte kisten, slå bossen i kjelleren og komme deg ut av huset!</p>
+  <div class="ktab">
+    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> gå</div><div>Mus: se deg rundt</div>
+    <div><kbd>Shift</kbd> løp</div><div><kbd>Mellomrom</kbd> hopp (også opp på møbler)</div>
+    <div>Venstreklikk: kast en boks</div><div>Høyreklikk: plukk opp (eller <kbd>F</kbd>)</div>
+    <div><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> velg rød, sølv eller gull boks</div>
+    <div><kbd>E</kbd> se hva du holder</div>
+    <div><kbd>R</kbd> kart</div><div><kbd>Esc</kbd> pause</div>
+  </div>
+  <p class="kun-touch">Venstre tommel: gå (dra langt for å løpe). Høyre tommel: dra for å se deg rundt, trykk kort for å kaste. Knappene nede til høyre: kast, hopp, plukk opp og bytt boks. Oppe: 🎒 ting, 🗺 kart og ❚❚ pause. Snu telefonen på tvers!</p>
+  <button class="stor" id="startBtn">Start spillet</button>
+  <div class="note" id="regel"></div>
+</div>
+<div class="ekstra">
+  <div class="kartvalg"><label for="kartSel"><b>Kart</b></label><select id="kartSel"></select>
+    <label for="kartStr" class="sr">Størrelse</label><select id="kartStr" style="flex:0 1 150px"><option value="14">Lite kart</option><option value="20">Middels kart</option><option value="26">Stort kart</option><option value="34">Kjempestort kart</option></select><button class="liten gronn" id="nyttKart" type="button">Lag nytt kart</button><button class="liten" id="slettKart" type="button">Slett</button></div>
+  <canvas id="forh" width="300" height="80"></canvas>
+  <div class="nett">
+    <b>Spill sammen på to datamaskiner</b>
+    <div class="kartvalg"><label for="nettModus" class="sr">Spillmåte</label><select id="nettModus"><option value="samarbeid">Samarbeid: dere finner krystallene sammen</option><option value="konkurranse">Konkurranse: hvem finner flest?</option></select>
+      <button class="liten gronn" id="nettVert" type="button">Lag spill</button></div>
+    <div class="kartvalg"><label for="nettKode" class="sr">Kode</label><input id="nettKode" maxlength="5" autocomplete="off" placeholder="Kode fra den andre spilleren"><button class="liten" id="nettBli" type="button">Bli med</button></div>
+    <div class="note" id="nettStatus" style="margin:0">Virker bare i HTML-filen dere har lastet ned, ikke i visningen ved siden av chatten.</div>
+  </div>
+  <div class="farger">
+    <div class="frad"><span>Ok-bot sin farge</span><div class="frad" id="fVenn"></div></div>
+    <div class="frad"><span>Skummel robot</span><div class="frad" id="fFiende"></div></div>
+  </div>
+  <details class="innst"><summary>Innstillinger</summary>
+    <div id="innstL"></div>
+    <div class="irad"><label for="sens">Musfølsomhet</label><input type="range" id="sens" min="0.2" max="2" step="0.1" value="1"><output id="sensV">1.0</output></div>
+    <div class="irad"><label for="graf">Grafikk</label><select id="graf" style="grid-column:span 2;flex:none">
+      <option value="lav">Lav: raskest, uten skygger</option><option value="middels">Middels: enkle skygger</option><option value="hoy">Høy: myke skygger, skarpt bilde</option></select></div>
+    <div class="chkrad"><label class="chk"><input type="checkbox" id="fpsP">Vis bilder per sekund</label></div>
+    <div class="chkrad"><label class="chk"><input type="checkbox" id="invY">Snu opp/ned</label><label class="chk"><input type="checkbox" id="laasMus">Lås musa (som i Minecraft)</label></div>
+    <div class="chkrad"><label class="chk"><input type="checkbox" id="spokLys">Lommelykta jager bort de slemme spøkelsene</label></div>
+    <div class="chkrad"><label class="chk"><input type="checkbox" id="bossP">Sluttkamp: den gjemte kisten, bossen i kjelleren og veien ut</label></div>
+    <div class="chkrad"><button class="liten" id="nullstill" type="button">Tilbake til standard</button><span>Krystaller, hjerter, gaver, spøkelser og roboter gjelder fra neste nye spill.</span></div>
+    <div class="chkrad"><button class="liten" id="slettAlt" type="button">Slett alt (kart og innstillinger)</button></div>
+  </details>
+</div>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+// =====================================================================
+//  INNSTILLINGER – her kan dere endre fritt!
+// =====================================================================
+const CFG = {
+  rute: 2,              // hvor mange meter hver rute i kartet er
+  vegghoyde: 3,
+  fart: 4,              // gå-fart
+  lopefart: 7,          // fart med Shift
+  hopp: 6,              // hvor høyt du hopper
+  mus: 0.0022,          // hvor fort du snur deg med musa
+  robotJaktFart: 3.4,   // når den jager deg
+  robotSerLangt: 12,    // hvor langt roboten ser (meter)
+  robotStartLiv: 3,     // treff roboten tåler første gang (så +2 for hver gang den kommer tilbake)
+  robotRunder: 3,       // hvor mange ganger roboten må slås ut før den er knust for godt
+  antallRoboter: 1,     // for nye kart
+  kartStorrelse: 20,    // bredden på nye kart (i ruter)
+  robotBorte: 4,        // sekunder før roboten kommer tilbake
+  krystallerForAVinne: 5,
+  hjerter: 5,           // liv du starter med (1–7)
+  spokelser: 3,         // slemme spøkelser i hver av de øverste etasjene
+  spokelseFart: 1.3,    // hvor fort spøkelsene svever
+  spokelseLys: true,    // lommelykta jager bort de slemme spøkelsene
+  etasjer: 2,           // etasjer over kjelleren på nye kart
+  gaver: 5,             // gaver under juletreet
+  gaveTid: 180,          // sekunder før en ny gave dukker opp når noen er tatt (0 = aldri)
+  laasteDorer: 1,       // låste dører i hver etasje (nøkkelen ligger alltid på riktig side)
+  musikk: 4,            // musikkvolum 0–10 (0 = av)
+  kasteKraft: 10,
+  bossKamp: true,       // sluttkamp: krystallene i den gjemte kisten, bossen i kjelleren, så ut inngangsdøra
+  bossLiv: 12           // treff bossen tåler
+};
+
+// Fargene dere kan velge mellom i menyen
+const FARGER = {
+  venn:   [['Hvit', '#e8eef5'], ['Blå', '#3a8dde'], ['Gul', '#f5c542'], ['Rosa', '#ff7eb6'], ['Grønn', '#3cf08a'], ['Oransje', '#ff8a3c']],
+  fiende: [['Grå', '#3b3f45'], ['Svart', '#141619'], ['Mørkerød', '#8e1f1f'], ['Lilla', '#4b2a6e'], ['Rust', '#7a4a2e'], ['Mørkegrønn', '#1f4a33']]
+};
+
+// =====================================================================
+//  KART – tegn banene med tegn!
+//  #  vegg        .  gulv        S  start        K  mulig krystall (i et hjørne)
+//  B  boks (kan kastes)          R  skummel robot
+//  N  trapp ned   O  trapp opp   (roboter kan ikke gå i trapper)
+//  Etasjene: kjeller (niva 0), 1. etasje med juletre og et snilt spøkelse (niva 1),
+//    og etasjene over med slemme spøkelser (niva 2 og opp). ned/opp sier hvor trappene går.
+//  Møbler:  T bord   H hylle   Y seng   U sofa   P plante
+//           L lampe (hengende lyspære i kjelleren)   X kasser/tønner
+//           J juletre med gaver
+//  Liten bokstav (t h y u p x) = møbelet KAN gjemme en krystall!
+//    Krystallene fordeles omtrent likt mellom etasjene.
+//    Spillet velger tilfeldig hvilke gjemmesteder som brukes hver gang.
+//    Den siste krystallen slipper roboten når den er knust for godt.
+//    t under bordet, h oppå hylla, y ved senga, u mellom putene i sofaen,
+//    p i blomsterpotta, x bak kassene
+// =====================================================================
+const STD_ETASJER = {
+  kjeller: { navn: 'Kjelleren', mork: true, niva: 0, opp: 'huset', kart: [
+    '####################',
+    '#O.x#h.......x#x..h#',
+    '#...#....R...L#....#',
+    '#.B.#.........#...x#',
+    '#.......####....#.##',
+    '#x..#...#..#...#...#',
+    '#...#.L.#K.#...#.B.#',
+    '#...#...#..#..x#x..#',
+    '#...#..........#...#',
+    '#xX.######.#########',
+    '#.....L....B.......#',
+    '####################'
+  ]},
+  huset: { navn: '1. etasje', mork: false, niva: 1, ned: 'kjeller', opp: 'etasje2', kart: [
+    '####################',
+    '#S.Uu.h#h....p#y..h#',
+    '#...t..#..TT..#....#',
+    '#..................#',
+    '#p....L#.....B#p..B#',
+    '###.######.#########',
+    '#h...Uu....#O.....h#',
+    '#..B....J..#...B...#',
+    '#....t.............#',
+    '#.........L#p.....L#',
+    '#p.......hH#....N..#',
+    '####################'
+  ]},
+  etasje2: { navn: '2. etasje', mork: false, niva: 2, ned: 'huset', kart: [
+    '####################',
+    '#y..h#p..y#h...#y.p#',
+    '#....#....#....#...#',
+    '#t...#.......B.#...#',
+    '##.###.####.####.###',
+    '#..................#',
+    '###.####.#####.##.##',
+    '#h...#....#..y.#..p#',
+    '#....#.t..#....#...#',
+    '#.B..#....#.B..#h..#',
+    '#p..N#x..h#u...#..y#',
+    '####################'
+  ]}
+};
+let ETASJER = STD_ETASJER;
+// Etasjenivå: 0 = kjeller, 1 = 1. etasje, 2 og opp = etasjene over (eldre lagrede kart har ikke nivå)
+const niva = def => def.niva != null ? def.niva : (def.mork ? 0 : 1);
+
+// =====================================================================
+//  MOTOREN – herfra og ned er selve spillmotoren
+// =====================================================================
+const C = CFG.rute, H = CFG.vegghoyde, EYE = 1.6, RAD = 0.3;
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const toCell = v => Math.floor(v / C);
+const center = c => c * C + C / 2;
+const DIRS = [[0, -1, 0], [0, 1, Math.PI], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]];   // retning til vegg -> rotasjon
+const MOB = 'THYUPLXJ';
+
+// ---------- 3D-oppsett ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+$('game').appendChild(renderer.domElement);
+const canvas = renderer.domElement;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+const hemi = new THREE.HemisphereLight(0x9fb0d0, 0x302418, 0.3); scene.add(hemi);
+const maane = new THREE.DirectionalLight(0x8fa8ff, 0.18); maane.position.set(-6, 10, 4); scene.add(maane);   // måneskinn
+const lykt = new THREE.SpotLight(0xfff2cc, 0, 20, Math.PI / 6, 0.5, 1.2);   // lommelykta
+lykt.castShadow = true; lykt.shadow.mapSize.set(512, 512); lykt.shadow.camera.near = .2; lykt.shadow.camera.far = 30; lykt.shadow.bias = -.0006;
+camera.add(lykt); lykt.position.set(.2, -.12, 0); lykt.target.position.set(.05, -.02, -1); camera.add(lykt.target);   // peker litt opp
+let lyktNivaa = 0, hemiBase = .3, maaneBase = .18;
+function settLykt() {
+  const mork = cur && cur.def.mork;
+  lykt.intensity = (mork ? 2.6 : 1.4) * (1 + .45 * lyktNivaa); lykt.distance = 20 + 7 * lyktNivaa; lykt.angle = Math.PI / 6 + .07 * lyktNivaa;
+}
+// En liten "pool" av lys som flyttes til lampene nærmest spilleren (holder spillet raskt)
+const POOL = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xffc98a, 0, 9, 2); scene.add(l); return l; });
+let poolT = 0, poolLamper = [];
+function oppdaterLamper(dt) {
+  if (!cur) return;
+  poolT -= dt;
+  if (poolT <= 0) { poolT = .25; poolLamper = cur.lamper.map(l => [l, (l.x - player.x) ** 2 + (l.z - player.z) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, POOL.length).map(a => a[0]); }
+  POOL.forEach((pl, i) => { const l = poolLamper[i]; if (!l) { pl.intensity = 0; return; }
+    pl.position.set(l.x, l.y, l.z); pl.color.setHex(l.farge);
+    if (l.flimmer) l.f = Math.random() < .05 ? rnd(0, .25) : Math.min(1, (l.f || 1) + dt * 3); else l.f = 1;
+    pl.intensity = l.base * l.f; });
+}
+
+// ---------- Teksturer tegnet med kode ----------
+function canv(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')); return c; }
+function tex(draw, rep, S = 256) {
+  const t = new THREE.CanvasTexture(canv(S, S, draw)); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = ANISO; return t;
+}
+const stoyPrikk = (g, n, a1, a2, S = 256) => { for (let i = 0; i < n; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${rnd(a1, a2)})`; g.fillRect(rnd(0, S), rnd(0, S), rnd(1, 3), rnd(1, 3)); } };
+const TEX = {
+  tapet: (r, v = 0) => tex(g => {   // gammelt tapet: falmet mønster, vannskader, flass og mugg
+    g.fillStyle = v ? '#a5967a' : '#b1a07e'; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 150; y += 32) for (let x = (y / 32 % 2) * 16; x < 256; x += 32) {
+      g.fillStyle = 'rgba(120,90,50,.16)'; g.beginPath(); g.ellipse(x, y + 16, 5, 10, 0, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,240,210,.08)'; g.fillRect(x - 1, y + 4, 2, 24); }
+    stoyPrikk(g, 1500, .03, .1);
+    for (let i = 0; i < 4 + v * 2; i++) { const x = rnd(0, 240), w = rnd(12, 40), h = rnd(40, 140), gr = g.createLinearGradient(0, 0, 0, h);
+      gr.addColorStop(0, 'rgba(75,48,15,.4)'); gr.addColorStop(1, 'rgba(75,48,15,0)'); g.fillStyle = gr; g.fillRect(x, 0, w, h); }
+    for (let i = 0; i < 1 + v * 2; i++) {   // små flekker der tapetet har flasset av
+      const x = rnd(20, 236), y = rnd(20, 130), r = rnd(6, 14); g.beginPath();
+      for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI * 2, rr = r * rnd(.7, 1.15), px = x + Math.cos(a) * rr * 1.3, py = y + Math.sin(a) * rr; k ? g.lineTo(px, py) : g.moveTo(px, py); }
+      g.closePath(); g.fillStyle = 'rgba(205,195,172,.75)'; g.fill(); g.strokeStyle = 'rgba(70,50,25,.35)'; g.lineWidth = 1; g.stroke(); }
+    g.fillStyle = '#4f3423'; g.fillRect(0, 160, 256, 96);
+    g.fillStyle = '#402a1a'; for (let x = 6; x < 256; x += 64) g.fillRect(x, 172, 52, 66);
+    g.fillStyle = '#58392a'; for (let x = 10; x < 256; x += 64) g.fillRect(x, 176, 44, 58);
+    g.fillStyle = '#6b4730'; g.fillRect(0, 154, 256, 8); g.fillStyle = '#2f1d12'; g.fillRect(0, 242, 256, 14);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(25,35,18,${rnd(.12, .3)})`; g.beginPath(); g.arc(rnd(0, 256), rnd(185, 250), rnd(2, 9), 0, 7); g.fill(); }
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(0,0,0,.28)'); gr.addColorStop(.2, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.18)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  }, r),
+  parkett: r => tex(g => {   // plankegulv med årer
+    for (let y = 0; y < 256; y += 32) {
+      let x = -rnd(0, 120);
+      while (x < 256) {
+        const w = rnd(90, 160); g.fillStyle = `hsl(${rnd(22, 30)},${rnd(38, 50)}%,${rnd(26, 38)}%)`; g.fillRect(x, y, w, 32);
+        g.strokeStyle = 'rgba(40,20,5,.2)'; g.lineWidth = 1;
+        for (let k = 0; k < 5; k++) { const yy = y + rnd(3, 29); g.beginPath(); g.moveTo(x, yy); for (let xx = x; xx < x + w; xx += 12) g.lineTo(xx, yy + Math.sin(xx * .05 + k) * 1.5); g.stroke(); }
+        g.fillStyle = 'rgba(0,0,0,.5)'; g.fillRect(x, y, 1.5, 32); x += w;
+      }
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y, 256, 1.5);
+    }
+    stoyPrikk(g, 900, .02, .07);
+    for (let i = 0; i < 6; i++) { const x = rnd(0, 256), y = rnd(0, 256), rr = rnd(25, 70), gr = g.createRadialGradient(x, y, 0, x, y, rr);   // støv og skitt
+      gr.addColorStop(0, 'rgba(120,110,90,.22)'); gr.addColorStop(1, 'rgba(120,110,90,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    g.fillStyle = 'rgba(10,6,3,.7)'; g.fillRect(rnd(0, 150), Math.floor(rnd(0, 8)) * 32 + 2, rnd(40, 90), 28);   // en plank som mangler
+  }, r),
+  stein: r => tex(g => {   // murstein med fukt nederst
+    g.fillStyle = '#222527'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++) for (let k = -1; k < 4; k++) {
+      const x = k * 72 + (row % 2 ? 36 : 0) + 3, y = row * 32 + 3;
+      g.fillStyle = `hsl(${rnd(15, 30)},${rnd(4, 14)}%,${rnd(24, 38)}%)`; g.fillRect(x, y, 66, 26);
+      for (let i = 0; i < 25; i++) { g.fillStyle = `rgba(0,0,0,${rnd(.05, .2)})`; g.fillRect(x + rnd(0, 64), y + rnd(0, 24), rnd(1, 4), rnd(1, 3)); }
+    }
+    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(.55, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(10,22,10,.5)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  }, r),
+  betong: r => tex(g => {   // betong med flekker og sprekker
+    g.fillStyle = '#48494a'; g.fillRect(0, 0, 256, 256); stoyPrikk(g, 2500, .03, .09);
+    for (let i = 0; i < 5; i++) { const x = rnd(0, 256), y = rnd(0, 256), rr = rnd(15, 45), gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(20,15,5,.3)'); gr.addColorStop(1, 'rgba(20,15,5,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+    g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1;
+    for (let i = 0; i < 3; i++) { let x = rnd(0, 256), y = rnd(0, 256); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += rnd(-14, 14); y += rnd(-14, 14); g.lineTo(x, y); } g.stroke(); }
+  }, r),
+  puss: r => tex(g => { g.fillStyle = '#d9d4c9'; g.fillRect(0, 0, 256, 256); stoyPrikk(g, 1500, .02, .06);
+    for (let i = 0; i < 3; i++) { const x = rnd(0, 256), y = rnd(0, 256), rr = rnd(20, 60), gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(120,100,60,.12)'); gr.addColorStop(1, 'rgba(120,100,60,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); } }, r),
+  kasse: () => tex(g => { g.fillStyle = '#9a7445'; g.fillRect(0, 0, 128, 128); g.fillStyle = 'rgba(0,0,0,.28)';
+    for (let y = 0; y < 128; y += 32) g.fillRect(0, y, 128, 3); g.fillStyle = '#6e4f2c'; g.fillRect(0, 0, 128, 12); g.fillRect(0, 116, 128, 12); g.fillRect(0, 0, 12, 128); g.fillRect(116, 0, 12, 128); }),
+  teppe: () => new THREE.CanvasTexture(canv(128, 96, g => { g.fillStyle = '#8e2f2a'; g.fillRect(0, 0, 128, 96); g.strokeStyle = '#e8c36a'; g.lineWidth = 4;
+    g.strokeRect(8, 8, 112, 80); g.strokeRect(18, 18, 92, 60); g.fillStyle = '#e8c36a'; g.beginPath(); g.moveTo(64, 30); g.lineTo(84, 48); g.lineTo(64, 66); g.lineTo(44, 48); g.fill(); }))
+};
+const MALERI = [0, 1, 2, 3, 4].map(i => new THREE.CanvasTexture(canv(128, 96, g => {
+  const hue = [200, 30, 160, 280, 10][i], gr = g.createLinearGradient(0, 0, 0, 96);
+  gr.addColorStop(0, `hsl(${hue},60%,70%)`); gr.addColorStop(1, `hsl(${hue + 30},50%,86%)`); g.fillStyle = gr; g.fillRect(0, 0, 128, 96);
+  g.fillStyle = '#f7d35c'; g.beginPath(); g.arc(28 + i * 16, 26, 11, 0, 7); g.fill();
+  g.fillStyle = `hsl(${105 + i * 12},40%,38%)`; g.beginPath(); g.moveTo(0, 96); for (let x = 0; x <= 128; x += 16) g.lineTo(x, 60 + Math.sin(x / 20 + i) * 12); g.lineTo(128, 96); g.fill();
+  if (i % 2) { g.fillStyle = '#b5483a'; g.fillRect(80, 54, 22, 20); g.beginPath(); g.moveTo(76, 56); g.lineTo(91, 42); g.lineTo(106, 56); g.fill(); }
+})));
+const NATT = new THREE.CanvasTexture(canv(96, 96, g => {
+  const gr = g.createLinearGradient(0, 0, 0, 96); gr.addColorStop(0, '#0a1430'); gr.addColorStop(1, '#22365f'); g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+  g.fillStyle = '#fff'; for (let i = 0; i < 40; i++) g.fillRect(rnd(0, 96), rnd(0, 70), 1.5, 1.5);
+  g.fillStyle = '#f4f1d0'; g.beginPath(); g.arc(68, 24, 9, 0, 7); g.fill(); g.fillStyle = '#0f1b3d'; g.fillRect(0, 78, 96, 18);
+}));
+
+function label(text, color) {
+  const c = canv(256, 64, g => { g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(0, 0, 256, 64);
+    g.fillStyle = color; g.font = 'bold 30px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); s.scale.set(1.6, .4, 1); return s;
+}
+
+// ---------- Materialer og små byggeklosser ----------
+const MCACHE = new Map();   // like materialer deles (færre ting for grafikkortet)
+const M = (c, o = {}) => { const k = c + JSON.stringify(o); if (!MCACHE.has(k)) MCACHE.set(k, new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .8 }, o))); return MCACHE.get(k); };
+const MAT = { tre: M(0x8b5a2b), mork: M(0x5a3a22), lyst: M(0xc89f6a), stoff: M(0x3e6e8e), pute: M(0x5b8fb3), hvit: M(0xf4f1ea),
+  metall: M(0x7d8489, { metalness: .6, roughness: .4 }), potte: M(0xb5653c), blad: M(0x3f8f3a, { flatShading: true }),
+  skjerm: M(0xfff1c8, { emissive: 0xffd98a, emissiveIntensity: .9 }), kasse: new THREE.MeshStandardMaterial({ map: TEX.kasse(), roughness: .9 }),
+  tonne: M(0x5d3e22), rust: M(0x7a4a2e, { metalness: .4 }), ramme: M(0xbdb6a6),
+  laken: M(0xc9c3b6, { roughness: 1, flatShading: true }), papir: M(0xcfc6b0), planke: M(0x5e412a), rusk: M(0x4d4f52, { flatShading: true }),
+  pytt: M(0x0c1013, { roughness: .05, metalness: .7 }), sort: M(0x050403) };
+// Spindelvev som henger i hjørnene oppe ved taket
+const VEV = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: .75, alphaTest: .02,
+  map: new THREE.CanvasTexture(canv(256, 128, g => { g.strokeStyle = 'rgba(230,230,225,.6)'; g.lineWidth = 1.2;
+    for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI; g.beginPath(); g.moveTo(128, 0); g.lineTo(128 + Math.cos(a) * 130, Math.sin(a) * 130); g.stroke(); }
+    for (let r = 14; r < 130; r += 15) { g.beginPath(); for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI, rr = r + Math.sin(i * 2.3 + r) * 4, x = 128 + Math.cos(a) * rr, y = Math.sin(a) * rr; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } })) });
+const VEVGEO = new THREE.PlaneGeometry(1.3, .65);
+const BOKFARGER = [0x9c2f2f, 0x2f5f9c, 0x2f8c55, 0xd9a53b, 0x6b3f8c, 0x333333, 0xc8643c];
+const DYNE = [0x6f9ccf, 0xd98aa6, 0x7fb56b, 0xe0b44c];
+let rng = Math.random;
+const r2 = (a, b) => a + rng() * (b - a);
+const pick = a => a[Math.floor(rng() * a.length)];
+function seeded(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function box(g, w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); g.add(m); return m; }
+function cyl(g, rt, rb, h, mat, x, y, z, seg = 12) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat); m.position.set(x, y, z); g.add(m); return m; }
+
+// ---------- Møbler: hvert tegn bygges her (baksiden mot -z = mot veggen) ----------
+const BYGG = {
+  T(g) {   // bord med to stoler
+    box(g, 1.4, .08, .9, MAT.tre, 0, .75, 0);
+    for (const [x, z] of [[-.62, -.38], [.62, -.38], [-.62, .38], [.62, .38]]) box(g, .07, .72, .07, MAT.mork, x, .36, z);
+    for (const s of [-1, 1]) {
+      box(g, .45, .06, .45, MAT.mork, 0, .45, s * .72); box(g, .45, .5, .06, MAT.mork, 0, .72, s * .93);
+      for (const [x, z] of [[-.19, -.19], [.19, -.19], [-.19, .19], [.19, .19]]) box(g, .05, .43, .05, MAT.mork, x, .21, s * .72 + z);
+    }
+    cyl(g, .06, .05, .1, MAT.hvit, r2(-.4, .4), .84, r2(-.2, .2));
+    box(g, .3, .05, .22, M(pick(BOKFARGER)), r2(-.4, .4), .815, r2(-.2, .2)).rotation.y = r2(0, 1);
+  },
+  H(g, mork) {   // hylle med bøker (eller esker i kjelleren)
+    const f = mork ? MAT.metall : MAT.mork, W = 1.6, D = .4, Hh = 2.0;
+    box(g, .06, Hh, D, f, -W / 2, Hh / 2, 0); box(g, .06, Hh, D, f, W / 2, Hh / 2, 0); box(g, W, Hh, .04, f, 0, Hh / 2, -D / 2);
+    for (let i = 0; i < 5; i++) {
+      const y = .05 + i * .48; box(g, W, .04, D, f, 0, y, 0); if (i === 4) break;
+      let x = -W / 2 + .08;
+      while (x < W / 2 - .2) {
+        if (mork) { const s = r2(.25, .4); if (rng() < .6) box(g, s, s * .8, .3, MAT.kasse, x + s / 2, y + .02 + s * .4, 0); x += s + .08; }
+        else { const w = r2(.05, .1), h = r2(.25, .4); box(g, w, h, .28, M(pick(BOKFARGER)), x + w / 2, y + .02 + h / 2, 0); x += w + .01; if (rng() < .08) x += .25; }
+      }
+    }
+    g.userData.inn = C / 2 - .24;
+  },
+  Y(g) {   // seng
+    box(g, 1.3, .3, 1.95, MAT.lyst, 0, .2, 0); box(g, 1.2, .18, 1.85, MAT.hvit, 0, .44, 0);
+    box(g, 1.24, .12, 1.15, M(pick(DYNE)), 0, .56, .35); box(g, .7, .12, .35, MAT.hvit, 0, .59, -.68);
+    box(g, 1.3, .9, .08, MAT.lyst, 0, .45, -.98);
+  },
+  U(g) {   // sofa
+    const s = MAT.stoff; box(g, 1.9, .4, .85, s, 0, .25, 0); box(g, 1.9, .5, .2, s, 0, .65, -.33);
+    box(g, .2, .25, .85, s, -.85, .55, 0); box(g, .2, .25, .85, s, .85, .55, 0);
+    for (const x of [-.4, .4]) box(g, .74, .12, .6, MAT.pute, x, .5, .08);
+    g.userData.inn = C / 2 - .5;
+  },
+  P(g) {   // plante
+    cyl(g, .22, .17, .4, MAT.potte, 0, .2, 0);
+    for (let i = 0; i < 7; i++) { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r2(.18, .3), 0), MAT.blad); m.position.set(r2(-.2, .2), r2(.55, 1.2), r2(-.2, .2)); g.add(m); }
+    g.userData.inn = C / 2 - .4;
+  },
+  L(g, mork) {   // lampe
+    if (mork) {
+      cyl(g, .01, .01, .9, MAT.metall, 0, H - .45, 0);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(.09, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffd27a })); b.position.y = H - .95; g.add(b);
+      g.userData.lampe = { y: H - 1.05, base: 1, flimmer: rng() < .45, farge: 0xffb85c }; g.userData.ingenKollisjon = true;
+    } else {
+      const doed = rng() < .45;   // mange lamper virker ikke lenger
+      cyl(g, .18, .2, .05, MAT.metall, 0, .03, 0); cyl(g, .025, .025, 1.5, MAT.metall, 0, .8, 0); cyl(g, .16, .26, .32, doed ? MAT.laken : MAT.skjerm, 0, 1.6, 0);
+      g.userData.inn = C / 2 - .4; if (!doed) g.userData.lampe = { y: 1.5, base: .75, flimmer: rng() < .45, farge: 0xffc27a };
+    }
+  },
+  J(g) {   // juletre med pynt og lys
+    cyl(g, .1, .12, .5, MAT.mork, 0, .25, 0); cyl(g, .32, .26, .28, M(0x8e2f2a), 0, .14, 0);
+    const gr = M(0x1d4f27, { flatShading: true });
+    for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.ConeGeometry(.95 - i * .2, .9, 9), gr); m.position.y = .75 + i * .45; m.rotation.y = i; g.add(m); }
+    const stj = new THREE.Mesh(new THREE.OctahedronGeometry(.16), new THREE.MeshBasicMaterial({ color: 0xffd84a })); stj.position.y = 2.6; g.add(stj);
+    const lys = [];
+    for (let i = 0; i < 30; i++) {
+      const h = r2(.45, 2.3), rad = Math.max(.08, .95 * (2.5 - h) / 2.05) + .02, a = r2(0, 6.3), pynt = i % 2;
+      const k = new THREE.Mesh(new THREE.SphereGeometry(pynt ? .07 : .04, 8, 8), pynt ? M(pick([0xc0392b, 0xf1c40f, 0x2e86de, 0xe8e8e8]), { metalness: .7, roughness: .2 })
+        : new THREE.MeshBasicMaterial({ color: pick([0xff5050, 0xffd84a, 0x60a0ff, 0x7dff7d, 0xffffff]) }));
+      k.position.set(Math.cos(a) * rad, h, Math.sin(a) * rad); g.add(k); if (!pynt) { lys.push(k); k.userData.dyn = true; }
+    }
+    g.userData.julelys = lys; g.userData.lampe = { y: 1.4, base: .8, flimmer: false, farge: 0xffc27a };
+  },
+  X(g) {   // kasser eller tønner
+    if (rng() < .5) {
+      box(g, 1, 1, 1, MAT.kasse, 0, .5, 0).rotation.y = r2(-.3, .3);
+      if (rng() < .6) box(g, .7, .7, .7, MAT.kasse, r2(-.1, .1), 1.35, 0).rotation.y = r2(0, 1);
+    } else {
+      cyl(g, .4, .4, 1.1, MAT.tonne, -.35, .55, 0, 14); cyl(g, .42, .42, .06, MAT.rust, -.35, .3, 0, 14); cyl(g, .42, .42, .06, MAT.rust, -.35, .82, 0, 14);
+      cyl(g, .35, .35, .9, MAT.tonne, .45, .45, .3, 14); cyl(g, .37, .37, .05, MAT.rust, .45, .7, .3, 14);
+    }
+  }
+};
+
+// ---------- Roboter ----------
+function makeRobot(skummel, farge) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: farge, metalness: .5, roughness: .4 });
+  const acc = new THREE.MeshStandardMaterial({ color: skummel ? 0x1c1e22 : 0x2b3440, metalness: .3, roughness: .5 });
+  const eye = new THREE.MeshBasicMaterial({ color: skummel ? 0xff2a2a : 0x3cf08a });
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  add(new THREE.BoxGeometry(.9, 1.1, .6), metal, 0, .95, 0);
+  add(new THREE.BoxGeometry(.7, .5, .55), skummel ? acc : metal, 0, 1.8, 0);
+  add(new THREE.BoxGeometry(.14, .08, .05), eye, -.16, 1.83, .29);
+  add(new THREE.BoxGeometry(.14, .08, .05), eye, .16, 1.83, .29);
+  add(new THREE.CylinderGeometry(.02, .02, .35), acc, 0, 2.2, 0);
+  add(new THREE.SphereGeometry(.07, 8, 8), eye, 0, 2.4, 0);
+  add(new THREE.BoxGeometry(.25, .4, .5), acc, -.28, .2, 0);
+  add(new THREE.BoxGeometry(.25, .4, .5), acc, .28, .2, 0);
+  add(new THREE.BoxGeometry(.12, .7, .14), acc, -.53, 1.05, 0);
+  add(new THREE.BoxGeometry(.12, .7, .14), acc, .53, 1.05, 0);
+  if (skummel) { const pl = new THREE.PointLight(0xff2020, 1.3, 6); pl.position.set(0, 1.8, .7); g.add(pl); }
+  else g.scale.setScalar(.55);
+  g.userData.metal = metal; g.userData.eye = eye; g.userData.dyn = true;
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  return g;
+}
+const livFor = n => CFG.robotStartLiv + 2 * Math.min(n, CFG.robotRunder - 1);
+const livListe = () => Array.from({ length: CFG.robotRunder }, (_, i) => livFor(i));
+function hpSprite() {
+  const c = canv(128, 20, () => {}), t = new THREE.CanvasTexture(c);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true })); s.scale.set(1.2, .19, 1); s.userData = { c, t }; return s;
+}
+function drawHp(r) {
+  const { c, t } = r.hp.userData, g = c.getContext('2d'), n = r.max, w = (128 - (n - 1) * 3) / n;
+  g.clearRect(0, 0, 128, 20);
+  if (n > 12) { g.fillStyle = 'rgba(255,255,255,.2)'; g.fillRect(0, 2, 128, 16); g.fillStyle = '#ff3b3b'; g.fillRect(0, 2, 128 * r.liv / n, 16); }
+  else for (let i = 0; i < n; i++) { g.fillStyle = i < r.liv ? '#ff3b3b' : 'rgba(255,255,255,.2)'; g.fillRect(i * (w + 3), 2, w, 16); }
+  t.needsUpdate = true;
+}
+
+// ---------- Bygg en etasje fra kartet ----------
+let L = {}, cur = null, target = 5, flying = [], biter = [], startTid = 0, slattUt = 0;
+const inv = { krystaller: 0, bokser: 0, kraft: { 2: 0, 3: 0 }, nokler: [] };
+const VALG = { venn: '#e8eef5', fiende: '#3b3f45' };
+
+function cellAt(lv, x, z) { const row = lv.grid[z]; if (!row) return '#'; const ch = row[x]; return ch === undefined ? '#' : ch; }
+const isWall = (lv, x, z) => cellAt(lv, x, z) === '#';
+const blokk = (lv, x, z) => isWall(lv, x, z) || lv.blokk.has(z * lv.w + x) || (lv.laast && lv.laast.has(z * lv.w + x));   // vegg, møbel eller låst dør
+
+const gemGeo = new THREE.OctahedronGeometry(.13);
+function lagKrystall(lv, x, y, z, id) {
+  const m = new THREE.Mesh(gemGeo, new THREE.MeshStandardMaterial({ color: 0x2ee87a, emissive: 0x0c8a3e, emissiveIntensity: .8, metalness: .2, roughness: .2, flatShading: true }));
+  m.scale.y = 1.5; m.position.set(x, y, z); m.userData = { t: rnd(0, 6), y0: y, id: id || lv.key + ':k' + (lv.kid = (lv.kid || 0) + 1) }; lv.group.add(m); lv.krystaller.push(m);
+  return m;
+}
+// Hvor i møbelet krystallen gjemmes (målt fra møbelets midte, baksiden mot -z)
+const GJEM = { T: [0, .2, 0], H: [.45, 2.25, 0], Y: [.8, .24, .72], U: [0, .62, .1], X: [.62, .22, .62], P: [.05, .55, .05] };
+function plasser(lv, ch, x, z, gjem) {
+  const g = new THREE.Group(); BYGG[ch](g, lv.def.mork);
+  let rot = 0;
+  if (ch !== 'T') for (const [dx, dz, r] of DIRS) if (isWall(lv, x + dx, z + dz)) { rot = r; break; }
+  const inn = g.userData.inn || 0;
+  g.rotation.y = rot; g.position.set(center(x) - Math.sin(rot) * inn, 0, center(z) - Math.cos(rot) * inn);
+  lv.group.add(g);
+  if (!g.userData.ingenKollisjon) { g.updateMatrixWorld(true); lv.solid.push(new THREE.Box3().setFromObject(g)); lv.blokk.add(z * lv.w + x); }
+  if (g.userData.lampe) { const l = g.userData.lampe; lv.lamper.push({ x: g.position.x, y: l.y, z: g.position.z, base: l.base, flimmer: l.flimmer, farge: l.farge }); }
+  if (g.userData.julelys) lv.julelys.push(...g.userData.julelys);
+  if (ch === 'J') lagGaver(lv, x, z);
+  if (gjem && GJEM[ch]) { g.updateMatrixWorld(true); const v = g.localToWorld(new THREE.Vector3(...GJEM[ch])); lv.spots.push({ x: v.x, y: v.y, z: v.z }); }
+  if (!lv.def.mork && !gjem && 'UYT'.includes(ch) && rng() < .4) {   // møbler dekket med støvete laken
+    const b = lv.solid[lv.solid.length - 1], sz = new THREE.Vector3(), c = new THREE.Vector3(); b.getSize(sz); b.getCenter(c);
+    box(lv.group, sz.x + .08, sz.y + .04, sz.z + .08, MAT.laken, c.x, c.y + .02, c.z).rotation.y = r2(-.04, .04);
+    box(lv.group, sz.x + .18, .08, sz.z + .18, MAT.laken, c.x, .04, c.z);
+    return;
+  }
+  if (ch === 'T' && !lv.def.mork) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.5), new THREE.MeshStandardMaterial({ map: TEX.teppe(), roughness: 1 }));
+    t.rotation.x = -Math.PI / 2; t.position.set(center(x), .012, center(z)); lv.group.add(t); }
+}
+
+function rusk(lv, x, z, mork) {   // rot på gulvet
+  const g = new THREE.Group(); g.position.set(center(x) + r2(-.5, .5), 0, center(z) + r2(-.5, .5)); g.rotation.y = r2(0, 6);
+  const p = rng();
+  if (mork) { for (let i = 0; i < 6; i++) box(g, r2(.08, .22), r2(.05, .14), r2(.08, .22), MAT.rusk, r2(-.3, .3), .04, r2(-.3, .3)).rotation.y = r2(0, 3); }
+  else if (p < .45) { for (let i = 0; i < 3; i++) box(g, .21, .004, .29, MAT.papir, r2(-.3, .3), .006 + i * .002, r2(-.3, .3)).rotation.y = r2(0, 3); }
+  else if (p < .8) { box(g, r2(.7, 1.1), .04, .12, MAT.planke, 0, .02, 0); box(g, r2(.3, .5), .04, .12, MAT.planke, .2, .02, .25).rotation.y = r2(.3, 1); }
+  else { box(g, .22, .05, .16, M(pick(BOKFARGER)), 0, .025, 0); box(g, .2, .04, .15, M(pick(BOKFARGER)), .1, .07, .03).rotation.y = .5; }
+  lv.group.add(g);
+}
+function dekor(lv) {
+  const mork = lv.def.mork;
+  for (let z = 0; z < lv.h; z++) for (let x = 0; x < lv.w; x++) {
+    if (isWall(lv, x, z)) continue;
+    const ch = cellAt(lv, x, z), mob = MOB.includes(ch.toUpperCase()), trapp = ch === 'N' || ch === 'O';
+    // spindelvev i hjørnene
+    const vegger = DIRS.filter(([dx, dz]) => isWall(lv, x + dx, z + dz));
+    for (let i = 0; i < vegger.length; i++) for (let j = i + 1; j < vegger.length; j++) {
+      const a = vegger[i], b = vegger[j]; if (a[0] * b[0] + a[1] * b[1] !== 0 || rng() > (mork ? .6 : .5)) continue;
+      const sx = a[0] + b[0], sz = a[1] + b[1], m = new THREE.Mesh(VEVGEO, VEV);
+      m.position.set(center(x) + sx * (C / 2 - .45), H - .34, center(z) + sz * (C / 2 - .45)); m.rotation.y = Math.atan2(sx, sz); lv.group.add(m);
+    }
+    if (mork) {   // pytter og rusk i kjelleren
+      if (!mob && !trapp && rng() < .1) { const m = new THREE.Mesh(new THREE.CircleGeometry(r2(.3, .7), 20), MAT.pytt); m.rotation.x = -Math.PI / 2; m.scale.y = r2(.5, 1);
+        m.position.set(center(x) + r2(-.5, .5), .007, center(z) + r2(-.5, .5)); lv.group.add(m); }
+      if (!mob && !trapp && rng() < .12) rusk(lv, x, z, true);
+      continue;
+    }
+    if (x % 3 === 1 && z % 3 === 1) {   // taklamper: mange er døde
+      const doed = rng() < .4, l = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, .05, 16), doed ? MAT.mork : MAT.skjerm); l.position.set(center(x), H - .03, center(z)); lv.group.add(l);
+      if (!doed) lv.lamper.push({ x: center(x), y: H - .35, z: center(z), base: .8, flimmer: rng() < .35, farge: 0xffd9a0 });
+    }
+    if (mob || trapp) continue;
+    if (rng() < .2) rusk(lv, x, z, false);
+    for (const [dx, dz, rot] of DIRS) {
+      if (!isWall(lv, x + dx, z + dz)) continue;
+      const ytter = x + dx === 0 || z + dz === 0 || x + dx === lv.w - 1 || z + dz === lv.h - 1, p = rng();
+      const g = new THREE.Group(); g.rotation.y = rot; g.position.set(center(x) + dx * (C / 2 - .03), 1.65, center(z) + dz * (C / 2 - .03));
+      if (ytter && p < .25) {   // vindu med nattehimmel, ofte spikret igjen
+        box(g, 1.15, 1.25, .06, MAT.ramme, 0, 0, 0);
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.1), new THREE.MeshBasicMaterial({ map: NATT })); gl.position.z = .035; g.add(gl);
+        box(g, 1, .05, .03, MAT.ramme, 0, 0, .05); box(g, .05, 1.1, .03, MAT.ramme, 0, 0, .05); box(g, 1.3, .06, .2, MAT.ramme, 0, -.62, .08);
+        if (rng() < .65) for (let k = 0; k < 3; k++) box(g, 1.4, .15, .04, MAT.planke, 0, -.4 + k * .4 + r2(-.06, .06), .1).rotation.z = r2(-.3, .3);
+        lv.group.add(g);
+      } else if (p < .14) {     // skjeve bilder på veggen
+        const bg = new THREE.Group(); bg.rotation.z = r2(-.2, .2); g.add(bg);
+        box(bg, .9, .7, .04, MAT.mork, 0, 0, 0);
+        const b = new THREE.Mesh(new THREE.PlaneGeometry(.8, .6), new THREE.MeshStandardMaterial({ map: pick(MALERI), roughness: .7, color: 0xb8ae98 })); b.position.z = .025; bg.add(b);
+        lv.group.add(g);
+      }
+      break;
+    }
+  }
+  if (lv.def.mork) {   // rør i taket i kjelleren
+    for (const z of [3, 8]) {
+      let start = -1;
+      for (let x = 0; x <= lv.w; x++) {
+        const fri = x < lv.w && !isWall(lv, x, z);
+        if (fri && start < 0) start = x;
+        if (!fri && start >= 0) {
+          const len = (x - start) * C, m = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, len, 10), MAT.rust);
+          m.rotation.z = Math.PI / 2; m.position.set(start * C + len / 2, H - .25, center(z) - C / 2 + .3); lv.group.add(m); start = -1;
+        }
+      }
+    }
+  }
+}
+// Trapp: opp går trinnene mot veggen og inn i taket, ned er et hull i gulvet med trinn ned i mørket
+function trapp(lv, ch, x, z) {
+  let dir = null;
+  for (const d of DIRS) if (isWall(lv, x + d[0], z + d[1]) && !isWall(lv, x - d[0], z - d[1])) { dir = d; break; }
+  if (!dir) dir = DIRS.find(d => isWall(lv, x + d[0], z + d[1])) || DIRS[0];
+  lv.trappDir[ch] = [dir[0], dir[1]];
+  const g = new THREE.Group(); g.position.set(center(x), 0, center(z)); g.rotation.y = dir[2];   // lokal -z peker mot veggen
+  const mat = lv.def.mork ? MAT.metall : MAT.planke, n = 8, dyb = C / n, br = 1.5;
+  if (ch === 'O') {
+    for (let i = 0; i < n; i++) { const h = (i + 1) * (H / n); box(g, br, h, dyb, i % 2 ? mat : MAT.tre, 0, h / 2, C / 2 - dyb * (i + .5)); }
+    for (const sx of [-1, 1]) {
+      box(g, .06, .06, Math.hypot(C, H), MAT.mork, sx * (br / 2 + .05), H / 2 + .9, 0).rotation.x = Math.atan2(H, C);
+      for (let i = 0; i < 5; i++) box(g, .04, .9, .04, MAT.mork, sx * (br / 2 + .05), (i + .5) * H / 5 + .45, C / 2 - (i + .5) * C / 5);
+    }
+  } else {
+    for (let i = 0; i < n; i++) box(g, br, .1, dyb, i % 2 ? mat : MAT.tre, 0, -(i + 1) * (H / n), C / 2 - dyb * (i + .5));
+    box(g, C, .05, C, MAT.sort, 0, -H - .02, 0);
+    for (const [sx, sz] of [[0, -1], [0, 1], [1, 0], [-1, 0]]) box(g, sx ? .05 : C, H, sx ? C : .05, MAT.sort, sx * C / 2, -H / 2, sz * C / 2);
+    for (const sx of [-1, 1]) {
+      box(g, .06, .06, C, MAT.mork, sx * (C / 2 - .05), .95, 0);
+      for (let i = 0; i < 4; i++) box(g, .05, .95, .05, MAT.mork, sx * (C / 2 - .05), .475, -C / 2 + .1 + i * (C - .2) / 3);
+    }
+    box(g, C, .06, .06, MAT.mork, 0, .95, -C / 2 + .05);
+  }
+  lv.group.add(g);
+}
+// Slår sammen alle faste deler med samme materiale til én figur: tusenvis færre tegneoperasjoner
+function slaaSammen(lv) {
+  lv.group.updateMatrixWorld(true);
+  const grupper = new Map();
+  lv.group.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.userData.dyn) return;
+    for (let p = o.parent; p && p !== lv.group; p = p.parent) if (p.userData.dyn) return;
+    const g = o.geometry; if (!g.attributes.uv || !g.attributes.normal) return;
+    if (!grupper.has(o.material)) grupper.set(o.material, []);
+    grupper.get(o.material).push(o);
+  });
+  const v = new THREE.Vector3(), nm = new THREE.Matrix3();
+  for (const [mat, liste] of grupper) {
+    if (liste.length < 2) continue;
+    let nv = 0, ni = 0;
+    for (const o of liste) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), idx = new Uint32Array(ni);
+    let vo = 0, io = 0;
+    for (const o of liste) {
+      const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, mw = o.matrixWorld; nm.getNormalMatrix(mw);
+      for (let i = 0; i < P.count; i++) {
+        const j = (vo + i) * 3;
+        v.fromBufferAttribute(P, i).applyMatrix4(mw); pos[j] = v.x; pos[j + 1] = v.y; pos[j + 2] = v.z;
+        v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[j] = v.x; nor[j + 1] = v.y; nor[j + 2] = v.z;
+        uv[(vo + i) * 2] = U.getX(i); uv[(vo + i) * 2 + 1] = U.getY(i);
+      }
+      if (g.index) for (let i = 0; i < g.index.count; i++) idx[io++] = g.index.getX(i) + vo;
+      else for (let i = 0; i < P.count; i++) idx[io++] = i + vo;
+      vo += P.count;
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); bg.setIndex(new THREE.BufferAttribute(idx, 1));
+    lv.group.add(new THREE.Mesh(bg, mat));
+    for (const o of liste) { o.parent.remove(o); o.geometry.dispose(); }
+  }
+}
+// Dørkarmer: en åpning mellom to rom blir en smalere døråpning med overligger
+function erDor(lv, x, z) {
+  const v = (a, b) => isWall(lv, a, b);
+  if ('.BK'.indexOf(cellAt(lv, x, z)) < 0) return 0;
+  if (v(x, z - 1) && v(x, z + 1) && !v(x - 1, z) && !v(x + 1, z) && !(v(x - 1, z - 1) && v(x - 1, z + 1)) && !(v(x + 1, z - 1) && v(x + 1, z + 1))) return 1;   // gjennomgang øst-vest
+  if (v(x - 1, z) && v(x + 1, z) && !v(x, z - 1) && !v(x, z + 1) && !(v(x - 1, z - 1) && v(x + 1, z - 1)) && !(v(x - 1, z + 1) && v(x + 1, z + 1))) return 2;   // nord-sør
+  return 0;
+}
+function dorkarmer(lv) {
+  const AP = 1.3, fw = (C - AP) / 2, DH = 2.25, karm = lv.def.mork ? MAT.metall : MAT.mork;
+  for (let z = 0; z < lv.h; z++) for (let x = 0; x < lv.w; x++) {
+    const t = erDor(lv, x, z); if (!t) continue;
+    const g = new THREE.Group(); g.position.set(center(x), 0, center(z)); if (t === 2) g.rotation.y = Math.PI / 2;
+    for (const sd of [-1, 1]) {
+      box(g, C, H, fw, lv.veggMat, 0, H / 2, sd * (C / 2 - fw / 2));
+      for (const fx of [-1, 1]) box(g, .06, DH, .1, karm, fx * (C / 2 + .02), DH / 2, sd * (AP / 2 + .02));
+    }
+    box(g, C, H - DH, AP, lv.veggMat, 0, (H + DH) / 2, 0);
+    for (const fx of [-1, 1]) box(g, .06, .1, AP + .25, karm, fx * (C / 2 + .02), DH + .03, 0);
+    lv.group.add(g); g.updateMatrixWorld(true);
+    for (const sd of [-1, 1]) { const b = new THREE.Box3(); const hx = t === 1 ? C / 2 : fw / 2, hz = t === 1 ? fw / 2 : C / 2;
+      const cx = center(x) + (t === 2 ? sd * (C / 2 - fw / 2) : 0), cz = center(z) + (t === 1 ? sd * (C / 2 - fw / 2) : 0);
+      b.min.set(cx - hx, 0, cz - hz); b.max.set(cx + hx, H, cz + hz); lv.solid.push(b); }
+  }
+}
+// ---------- Dører: åpner seg når noen kommer nær. Noen er låst og trenger nøkkel ----------
+const DOR = { AP: 1.3, DH: 2.25 };
+const dorGeo = { blad: new THREE.BoxGeometry(.07, DOR.DH - .04, DOR.AP - .04), panel: new THREE.BoxGeometry(.1, .8, DOR.AP - .4), handtak: new THREE.SphereGeometry(.05, 10, 8),
+  laas: new THREE.BoxGeometry(.16, .2, .14), boyle: new THREE.TorusGeometry(.055, .018, 6, 14, Math.PI) };
+const dorMat = { blad: M(0x6b4a2e, { roughness: .8 }), panel: M(0x5a3c24, { roughness: .85 }) };
+const LASFARGER = [['røde', '#e53935'], ['blå', '#2e7dff'], ['gule', '#f5c542'], ['lilla', '#a35bff'], ['hvite', '#eef2f5'], ['oransje', '#ff8a3c']];
+function lagDorer(lv) {
+  lv.dorer = []; lv.dorMap = new Map(); lv.laast = new Set(); lv.nokler = [];
+  for (let z = 0; z < lv.h; z++) for (let x = 0; x < lv.w; x++) {
+    const t = erDor(lv, x, z); if (!t || rng() > .8) continue;
+    const g = new THREE.Group(); g.position.set(center(x), 0, center(z)); if (t === 2) g.rotation.y = Math.PI / 2;
+    const piv = new THREE.Group(); piv.position.set(0, 0, -DOR.AP / 2); g.add(piv);
+    const blad = new THREE.Mesh(dorGeo.blad, dorMat.blad); blad.position.set(0, DOR.DH / 2, DOR.AP / 2); piv.add(blad);
+    for (const py of [.7, 1.6]) { const pn = new THREE.Mesh(dorGeo.panel, dorMat.panel); pn.position.set(0, py, DOR.AP / 2); piv.add(pn); }
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(dorGeo.handtak, MAT.metall); h.position.set(sx * .07, 1.0, DOR.AP - .14); piv.add(h); }
+    g.userData.dyn = true; lv.group.add(g);
+    const cx = center(x), cz = center(z), b = new THREE.Box3();
+    if (t === 1) { b.min.set(cx - .1, 0, cz - DOR.AP / 2); b.max.set(cx + .1, DOR.DH, cz + DOR.AP / 2); }
+    else { b.min.set(cx - DOR.AP / 2, 0, cz - .1); b.max.set(cx + DOR.AP / 2, DOR.DH, cz + .1); }
+    const d = { x, z, t, cx, cz, g, piv, ang: 0, mal: 0, side: 1, apen: 0, laas: null, boks: b, id: lv.key + ':d' + lv.dorer.length };
+    lv.dorer.push(d); lv.dorMap.set(z * lv.w + x, d);
+  }
+}
+// Hvilke ruter kan spilleren gå til fra inngangen, når noen dører er stengt?
+function naabare(lv, fra, stengt) {
+  const k0 = fra[1] * lv.w + fra[0], sett = new Set([k0]), q = [fra];
+  while (q.length) { const [x, z] = q.shift();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = nz * lv.w + nx;
+      if (nx < 0 || nz < 0 || nx >= lv.w || nz >= lv.h || sett.has(k) || isWall(lv, nx, nz) || lv.blokk.has(k) || stengt.has(k)) continue;
+      sett.add(k); q.push([nx, nz]); } }
+  return sett;
+}
+// Velg låste dører og legg nøklene der man kan nå dem UTEN å gå gjennom noen låst dør.
+function velgLaaser(lv, inngang, R, n, farge0) {
+  if (!inngang || !lv.dorer.length || n <= 0) return 0;
+  const kand = lv.dorer.map(d => [d, R()]).sort((a, b) => a[1] - b[1]).map(a => a[0]), stengt = new Set(lv.laast), valgt = [];   // bossdøra er alt stengt
+  let fri = naabare(lv, inngang, stengt);
+  for (const d of kand) {
+    if (valgt.length >= n) break;
+    const k = d.z * lv.w + d.x; if (!fri.has(k) || d.laas) continue;   // døra må kunne nås
+    stengt.add(k); const ny = naabare(lv, inngang, stengt);
+    if (fri.size - ny.size >= 4 && ny.size >= 6) { valgt.push(d); fri = ny; } else stengt.delete(k);   // den må stenge av et rom
+  }
+  // nøkkelplasser: bare ruter som kan nås med ALLE de låste dørene stengt
+  const plass = [...fri].filter(k => { const x = k % lv.w, z = Math.floor(k / lv.w), ch = cellAt(lv, x, z);
+    return '.BK'.includes(ch) && !lv.dorMap.has(k) && !erDor(lv, x, z); }).map(k => [k, R()]).sort((a, b) => a[1] - b[1]);
+  valgt.forEach((d, i) => {
+    if (!plass.length) return;
+    const [fi, navn] = [(farge0 + i) % LASFARGER.length, LASFARGER[(farge0 + i) % LASFARGER.length]];
+    d.laas = { farge: navn[1], navn: navn[0], fi }; lv.laast.add(d.z * lv.w + d.x); hengeLaas(d, navn[1]);
+    const [k] = plass.splice(Math.floor(R() * Math.min(plass.length, 1e9)), 1)[0];
+    const kx = k % lv.w, kz = Math.floor(k / lv.w);
+    lagNokkel(lv, center(kx) + (R() - .5) * .9, center(kz) + (R() - .5) * .9, d);
+  });
+  return valgt.length;
+}
+function hengeLaas(d, farge) {   // to hengelåser og et skilt på ei låst dør
+  const lm = M(farge, { emissive: farge, emissiveIntensity: .45, metalness: .5, roughness: .35 }); d.laasMat = lm; d.hengelaas = [];
+  for (const sx of [-1, 1]) { const l = new THREE.Mesh(dorGeo.laas, lm); l.position.set(sx * .1, 1.15, DOR.AP - .2); d.piv.add(l);
+    const b = new THREE.Mesh(dorGeo.boyle, MAT.metall); b.position.set(sx * .1, 1.26, DOR.AP - .2); d.piv.add(b); d.hengelaas.push(l, b); }
+  const skilt = new THREE.Mesh(new THREE.BoxGeometry(.12, .34, .5), lm); skilt.position.set(0, 1.62, DOR.AP / 2); d.piv.add(skilt); d.hengelaas.push(skilt);
+}
+function lagNokkel(lv, x, z, d) {
+  const g = new THREE.Group(), m = M(d.laas.farge, { emissive: d.laas.farge, emissiveIntensity: .7, metalness: .7, roughness: .3 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.07, .022, 8, 16), m); ring.position.x = -.12; g.add(ring);
+  box(g, .2, .03, .03, m, .03, 0, 0); box(g, .03, .06, .03, m, .1, -.04, 0); box(g, .03, .045, .03, m, .05, -.035, 0);
+  g.position.set(x, .18, z); g.userData = { id: d.id, t: Math.random() * 6, dor: d }; lv.group.add(g); lv.nokler.push(g);
+}
+function dorLaasOpp(lv, d, lokal) {
+  if (!d.laas) return;
+  lv.laast.delete(d.z * lv.w + d.x); for (const o of d.hengelaas) d.piv.remove(o);
+  const navn = d.laas.navn, boss = d.laas.boss; d.laas = null;
+  if (lokal) { SFX.laas(); say(boss ? 'Klikk! Bossdøra er åpen. Pass deg, og kast alt du har!' : `Klikk! Du låste opp den ${navn} døra.`, 3); nettSend({ t: 'laasOpp', et: lv.key, id: d.id }); }
+  else if (lv === cur) say(boss ? `${andre.navn} åpnet bossdøra!` : `${andre.navn} låste opp den ${navn} døra.`, 2.5);
+  if (cur) hud();
+}
+let dorBeskjedT = 0;
+function dorerOppdater(dt) {
+  dorBeskjedT -= dt;
+  const folk = [player];
+  if (!venn.ond) folk.push(venn.m.position); else if (venn.r && venn.r.m.visible) folk.push(venn.r.m.position);
+  for (const r of cur.roboter) if (r.m.visible && !r.borte && !(r.dead > 0)) folk.push(r.m.position);
+  if (iNett() && andre.et === cur.key) folk.push(andre);
+  for (const d of cur.dorer) {
+    if (d.laas) {
+      const pd = Math.hypot(player.x - d.cx, player.z - d.cz);
+      if (pd < 1.5) {
+        const i = inv.nokler.findIndex(n => n.id === d.id);
+        if (i >= 0) { inv.nokler.splice(i, 1); hud(); dorLaasOpp(cur, d, true); }
+        else if (dorBeskjedT <= 0) { dorBeskjedT = 3; SFX.clank(); say(d.laas.boss ? 'Bak denne døra bor bossen. Legg alle krystallene i den gjemte kisten, så får du den rosa nøkkelen.' : `Døra er låst. Finn den ${d.laas.navn} nøkkelen!`, d.laas.boss ? 4 : 2.5); }
+      }
+      if (d.laas) { d.ang += (0 - d.ang) * Math.min(1, dt * 8); d.piv.rotation.y = d.ang; continue; }
+    }
+    let naer = null, nd = 1.75;
+    for (const f of folk) { const dd = Math.hypot(f.x - d.cx, f.z - d.cz); if (dd < nd) { nd = dd; naer = f; } }
+    if (naer) {
+      if (Math.abs(d.ang) < .05) { const lx = d.t === 1 ? naer.x - d.cx : -(naer.z - d.cz); d.side = lx < 0 ? 1 : -1; if (d.apen <= 0 && Math.hypot(player.x - d.cx, player.z - d.cz) < 8) SFX.dor(); }
+      d.apen = 1.6;
+    } else d.apen -= dt;
+    const mal = d.apen > 0 ? d.side * 1.5 : 0;
+    d.ang += (mal - d.ang) * Math.min(1, dt * (d.apen > 0 ? 7 : 3)); d.piv.rotation.y = d.ang;
+  }
+  for (const n of cur.nokler) { n.rotation.y += dt * 1.4; n.position.y = .18 + Math.sin(t * 2.2 + n.userData.t) * .03; }
+}
+// Gaver rundt juletreet
+const GAVEFARGER = [0xc0392b, 0x2e86de, 0x27ae60, 0x8e44ad, 0xf1c40f, 0xe67e22, 0xecf0f1];
+// plassene rundt treet der det kan ligge en gave (ikke i vegg, møbel eller oppå en annen gave)
+function gavePlasser(lv) {
+  const cx = center(lv.tre[0]), cz = center(lv.tre[1]), kand = [];
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = i % 3 === 0 ? 1.4 : 1.55; kand.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+  return kand.filter(([gx, gz]) => !isWall(lv, toCell(gx), toCell(gz)) && !lv.solid.some(b => iBoks(b, gx, gz, .22))
+    && !lv.gaver.some(g => Math.hypot(g.position.x - gx, g.position.z - gz) < .3));
+}
+function lagGaver(lv, x, z) {
+  lv.tre = [x, z];
+  const kand = gavePlasser(lv);
+  kand.sort(() => rng() - .5);
+  let n = Math.round(CFG.gaver);
+  for (const [gx, gz] of kand) {
+    if (n <= 0) break;
+    lagGave(lv, gx, gz, r2(.32, .5), pick(GAVEFARGER), null); n--;
+  }
+}
+function lagGave(lv, gx, gz, sz, farge, rot, id) {
+  const g = new THREE.Group(), band = M(farge === 0xf1c40f ? 0xc0392b : 0xf1c40f, { roughness: .4 });
+  box(g, sz, sz * .8, sz, M(farge, { roughness: .6 }), 0, sz * .4, 0);
+  box(g, sz + .01, sz * .8 + .01, .05, band, 0, sz * .4, 0); box(g, .05, sz * .8 + .01, sz + .01, band, 0, sz * .4, 0);
+  box(g, .14, .08, .05, band, -.05, sz * .8 + .04, 0).rotation.z = .5; box(g, .14, .08, .05, band, .05, sz * .8 + .04, 0).rotation.z = -.5;
+  g.position.set(gx, 0, gz); g.rotation.y = rot == null ? r2(0, 6) : rot; g.userData.dyn = true;
+  g.userData.id = id || lv.key + ':g' + (lv.gid = (lv.gid || 0) + 1);   // aldri samme id to ganger, også når nye gaver kommer
+  lv.group.add(g); lv.gaver.push(g); return g;
+}
+// Nye gaver: når noen er tatt, kommer det en ny etter CFG.gaveTid sekunder (verten bestemmer i multiplayer)
+function gaverOppdater(dt) {
+  if (erGjest() || !(CFG.gaveTid > 0)) return;
+  for (const k in L) { const lv = L[k];
+    if (!lv.tre || lv.gaver.length >= Math.round(CFG.gaver)) { lv.gaveT = CFG.gaveTid; continue; }
+    lv.gaveT = (lv.gaveT == null ? CFG.gaveTid : lv.gaveT) - dt; if (lv.gaveT > 0) continue;
+    lv.gaveT = CFG.gaveTid;
+    const pl = gavePlasser(lv); if (!pl.length) continue;
+    const [gx, gz] = pl[Math.floor(Math.random() * pl.length)], sz = rnd(.32, .5), f = GAVEFARGER[Math.floor(Math.random() * GAVEFARGER.length)], rot = rnd(0, 6);
+    const g = lagGave(lv, gx, gz, sz, f, rot);
+    nettSend({ t: 'gave', et: k, x: gx, z: gz, sz, f, rot, id: g.userData.id });
+    gaveBeskjed(lv);
+  }
+}
+function gaveBeskjed(lv) { SFX.jingle(); say(lv === cur ? 'Pling! En ny gave dukket opp under juletreet.' : `Det har kommet en ny gave under juletreet i ${lv.def.navn}.`, 3); }
+function buildLevel(key) {
+  const def = ETASJER[key], grid = def.kart.map(r => r.split(''));
+  rng = seeded(key.length * 7919 + key.charCodeAt(0));
+  const lv = { key, def, grid, h: grid.length, w: Math.max(...def.kart.map(r => r.length)), group: new THREE.Group(),
+    krystaller: [], bokser: [], roboter: [], sett: new Set(), spes: {}, solid: [], blokk: new Set(), lamper: [], julelys: [], gaver: [], spots: [], trappDir: {} };
+  const walls = [];
+  grid.forEach((row, z) => row.forEach((ch, x) => {
+    if (ch === '#') { walls.push([x, z]); return; }
+    const px = center(x), pz = center(z);
+    const up = ch.toUpperCase();
+    if (MOB.includes(up)) { plasser(lv, up, x, z, ch !== up); return; }
+    if (ch === 'S') lv.spes.S = [x, z];
+    if (ch === 'N' || ch === 'O') {
+      lv.spes[ch] = [x, z]; lv.blokk.add(z * lv.w + x);   // robotene kan ikke gå i trapper
+      trapp(lv, ch, x, z);
+      const mal = ETASJER[ch === 'N' ? def.ned : def.opp];
+      const s = label((ch === 'N' ? '▼ ' : '▲ ') + (mal ? mal.navn : ''), '#f5c542'); s.position.set(px, 2.3, pz); lv.group.add(s);
+    }
+    if (ch === 'K' && !erDor(lv, x, z)) lv.spots.push({ x: px + (rng() < .5 ? -.7 : .7), y: .22, z: pz + (rng() < .5 ? -.7 : .7) });   // i et hjørne av ruta
+    if (ch === 'B') { const m = new THREE.Mesh(canGeo, CANMAT[1]); m.position.set(px + r2(-.4, .4), .15, pz + r2(-.4, .4)); m.userData = { cool: 0, dmg: 1, dyn: true, id: key + ':b' + lv.bokser.length }; lv.group.add(m); lv.bokser.push(m); }
+    if (ch === 'R') {
+      const m = makeRobot(true, VALG.fiende); m.position.set(px, 0, pz); lv.group.add(m);
+      const r = { m, state: 'vandre', path: [], timer: 0, wait: 1, noise: null, lost: 0, last: null, dod: 0, max: livFor(0), liv: livFor(0), stun: 0, flash: 0, dead: 0, hp: hpSprite() };
+      r.hp.position.y = 2.75; m.add(r.hp); drawHp(r); lv.roboter.push(r);
+    }
+  }));
+  // vegger: to varianter av tapetet så det ikke ser likt ut overalt
+  const vMat = v => { const vt = def.mork ? TEX.stein() : TEX.tapet(null, v); return new THREE.MeshStandardMaterial({ map: vt, bumpMap: vt, bumpScale: def.mork ? .03 : .014, roughness: .92 }); };
+  lv.veggMat = vMat(0); const veggMat2 = def.mork ? lv.veggMat : vMat(1);
+  const d = new THREE.Object3D(), deler = [[], []];
+  walls.forEach(w => deler[rng() < .5 ? 0 : 1].push(w));
+  deler.forEach((liste, k) => { if (!liste.length) return;
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(C, H, C), k ? veggMat2 : lv.veggMat, liste.length);
+    liste.forEach(([x, z], i) => { d.position.set(center(x), H / 2, center(z)); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+    lv.group.add(im); });
+  const W = lv.w * C, D = lv.h * C;
+  // gulvet er fliser per rute, med hull der trappa går ned
+  const celler = []; grid.forEach((row, z) => row.forEach((ch, x) => { if (ch !== '#' && ch !== 'N') celler.push([x, z]); }));
+  const ft = def.mork ? TEX.betong() : TEX.parkett();
+  const fl = new THREE.InstancedMesh(new THREE.PlaneGeometry(C, C).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: ft, bumpMap: ft, bumpScale: .02, roughness: def.mork ? .95 : .7 }), celler.length);
+  celler.forEach(([x, z], i) => { d.position.set(center(x), 0, center(z)); d.rotation.set(0, ((x * 7 + z * 3) % 2) * Math.PI, 0); d.updateMatrix(); fl.setMatrixAt(i, d.matrix); });
+  lv.group.add(fl);
+  const ce = new THREE.Mesh(new THREE.PlaneGeometry(W, D), def.mork ? new THREE.MeshStandardMaterial({ color: 0x2a2a2a }) : new THREE.MeshStandardMaterial({ map: TEX.puss([lv.w / 2, lv.h / 2]), roughness: 1 }));
+  ce.rotation.x = Math.PI / 2; ce.position.set(W / 2, H, D / 2); lv.group.add(ce);
+  dekor(lv); dorkarmer(lv); slaaSammen(lv); lagDorer(lv);
+  lv.group.traverse(o => { if (!o.isMesh) return; o.receiveShadow = true;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    o.castShadow = !o.material.transparent && (o.isInstancedMesh || o.geometry.boundingSphere.radius > 1.5 || o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) > .22); });
+  rng = Math.random;
+  lv.group.visible = false; scene.add(lv.group);
+  return lv;
+}
+const canGeo = new THREE.CylinderGeometry(.12, .12, .3, 12);
+// Bokser: rød = 1 skade, sølv = 2, gull = 3
+const CANMAT = { 1: new THREE.MeshStandardMaterial({ color: 0xc23b2b, metalness: .6, roughness: .35 }),
+  2: new THREE.MeshStandardMaterial({ color: 0xd8dde3, metalness: .9, roughness: .2 }),
+  3: new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: .9, roughness: .25, emissive: 0x3a2a00 }) };
+
+// ---------- Hjelpere: sikt og veifinning ----------
+function sees(lv, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, n = Math.ceil(Math.hypot(dx, dz) / .25), tx = toCell(bx), tz = toCell(bz);
+  for (let i = 1; i < n; i++) { const cx = toCell(ax + dx * i / n), cz = toCell(az + dz * i / n);
+    if (cx === tx && cz === tz) return true; if (isWall(lv, cx, cz)) return false;
+    const dd = lv.dorMap && lv.dorMap.get(cz * lv.w + cx); if (dd && Math.abs(dd.ang) < .4) return false; }
+  return true;
+}
+function findPath(lv, from, to) {
+  const key = (x, z) => z * lv.w + x, prev = new Map([[key(from[0], from[1]), null]]), q = [from];
+  while (q.length) {
+    const [x, z] = q.shift();
+    if (x === to[0] && z === to[1]) { const out = []; let k = key(x, z); while (k !== null) { out.unshift([k % lv.w, Math.floor(k / lv.w)]); k = prev.get(k); } return out; }
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, nz = z + dz, k = key(nx, nz);
+      if (nx >= 0 && nz >= 0 && nx < lv.w && nz < lv.h && !prev.has(k) && (!blokk(lv, nx, nz) || (nx === to[0] && nz === to[1] && !isWall(lv, nx, nz)))) { prev.set(k, key(x, z)); q.push([nx, nz]); }
+    }
+  }
+  return [];
+}
+function randomFloor(lv, inni) { for (let i = 0; i < 200; i++) { const x = Math.floor(rnd(0, lv.w)), z = Math.floor(rnd(0, lv.h)); if (!blokk(lv, x, z) && (inni || !iBossRom(lv, x, z))) return [x, z]; } return [1, 1]; }
+function turn(a, b, k) { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * Math.min(1, k); }
+function walk(ent, speed, dt) {
+  if (!ent.path.length) return true;
+  const [cx, cz] = ent.path[0], p = ent.m.position, dx = center(cx) - p.x, dz = center(cz) - p.z, d = Math.hypot(dx, dz);
+  if (d < .08) { ent.path.shift(); return !ent.path.length; }
+  const st = Math.min(d, speed * dt); p.x += dx / d * st; p.z += dz / d * st;
+  ent.m.rotation.y = turn(ent.m.rotation.y, Math.atan2(dx, dz), dt * 8); return false;
+}
+const cellOf = p => [toCell(p.x), toCell(p.z)];
+const iBoks = (b, x, z, r = 0) => x + r > b.min.x && x - r < b.max.x && z + r > b.min.z && z - r < b.max.z;
+
+// ---------- Lyd (lages med kode, ingen filer) ----------
+let ac = null;
+function audio() { try { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {} }
+function tone(f, dur, type = 'square', vol = .06, slide = 0) {
+  if (!ac) return; const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f, t0); if (slide) o.frequency.exponentialRampToValueAtTime(f * slide, t0 + dur);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur); o.connect(g).connect(ac.destination); o.start(); o.stop(t0 + dur);
+}
+let stoy = null;
+function stoyBuf() { if (!stoy) { stoy = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = stoy.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return stoy; }
+function torden(vol) {
+  if (!ac) return; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t0 = ac.currentTime;
+  s.buffer = stoyBuf(); f.type = 'lowpass'; f.frequency.value = 170;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .1); g.gain.exponentialRampToValueAtTime(.001, t0 + 2.4);
+  s.connect(f).connect(g).connect(ac.destination); s.start(t0); s.stop(t0 + 2.5);
+}
+function knirk() {
+  if (!ac) return; const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(), t0 = ac.currentTime;
+  o.type = 'sawtooth'; o.frequency.setValueAtTime(rnd(90, 130), t0); o.frequency.linearRampToValueAtTime(rnd(150, 210), t0 + .7);
+  f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 6;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .1); g.gain.linearRampToValueAtTime(0, t0 + .75);
+  o.connect(f).connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + .8);
+}
+function huuu() {
+  if (!ac) return; const o = ac.createOscillator(), l = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain(), t0 = ac.currentTime;
+  o.type = 'sine'; o.frequency.setValueAtTime(430, t0); o.frequency.linearRampToValueAtTime(290, t0 + 2);
+  l.frequency.value = 5.5; lg.gain.value = 14; l.connect(lg).connect(o.frequency);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.06, t0 + .5); g.gain.linearRampToValueAtTime(0, t0 + 2.1);
+  o.connect(g).connect(ac.destination); o.start(t0); l.start(t0); o.stop(t0 + 2.2); l.stop(t0 + 2.2);
+}
+const SFX = {
+  au: () => tone(300, .25, 'square', .08, .4),
+  jingle: () => [1319, 1568, 2093, 1568, 2637].forEach((f, i) => setTimeout(() => tone(f, .18, 'triangle', .07), i * 90)),
+  gem: () => { tone(660, .12, 'triangle', .1); setTimeout(() => tone(990, .22, 'triangle', .1), 110); },
+  clank: () => tone(320, .09, 'square', .05, .5), kast: () => tone(500, .1, 'sine', .05, .5),
+  plukk: () => tone(440, .08, 'triangle', .06, 1.5), tatt: () => tone(220, .9, 'sawtooth', .1, .3),
+  treff: () => { tone(180, .15, 'sawtooth', .09, .5); tone(900, .06, 'square', .04); },
+  boom: () => [420, 300, 200, 120].forEach((f, i) => setTimeout(() => tone(f, .22, 'sawtooth', .09, .6), i * 90)),
+  dor: () => { tone(140, .35, 'sawtooth', .025, 1.6); tone(95, .45, 'triangle', .03, 1.3); },
+  laas: () => { tone(1500, .05, 'square', .05); setTimeout(() => tone(900, .08, 'square', .05), 70); setTimeout(() => tone(1200, .15, 'triangle', .06), 150); },
+  seg: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .28, 'triangle', .1), i * 140))
+};
+
+// ---------- Enkel bakgrunnsmusikk (lages med kode) ----------
+let musGain = null, musTid = 0, musSteg = 0, musJakt = false;
+const MEL = [57, 60, 64, 60, 57, 60, 65, 60, 55, 59, 62, 59, 56, 59, 64, 59];   // Am – F – G – E
+const BASS = [45, 41, 43, 40];
+const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+function musNote(f, t0, dur, type, vol) {
+  const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + .015); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(musGain); o.start(t0); o.stop(t0 + dur + .05);
+}
+function startMusikk() { if (!ac || musGain) return; musGain = ac.createGain(); musGain.gain.value = 0; musGain.connect(ac.destination); musTid = ac.currentTime + .1; setInterval(musikkTikk, 60); }
+function musikkTikk() {
+  if (!ac || !musGain) return;
+  musGain.gain.setTargetAtTime(CFG.musikk / 10 * .5 * (state === 'spill' ? 1 : .45), ac.currentTime, .3);
+  if (!CFG.musikk || musTid < ac.currentTime - .5) { musTid = ac.currentTime + .05; if (!CFG.musikk) return; }
+  const mork = cur && cur.def.mork, steg = musJakt ? .15 : .3;
+  while (musTid < ac.currentTime + .3) {
+    const n = MEL[musSteg % 16];
+    if (mork) musNote(mtof(n - 12), musTid, steg * 1.8, 'triangle', .2);    // dypt og mørkt i kjelleren
+    else musNote(mtof(n + 12), musTid, steg * 2.4, 'sine', .16);             // spilledåse oppe
+    if (musSteg % 4 === 0) musNote(mtof(BASS[(musSteg / 4 | 0) % 4] - 12), musTid, steg * 4, 'sine', .32);
+    if (musJakt && musSteg % 2 === 0) musNote(mtof(BASS[(musSteg / 4 | 0) % 4] + 12), musTid, .07, 'square', .05);
+    musTid += steg; musSteg++;
+  }
+}
+
+// ---------- Spiller, Ok-bot og tilstand ----------
+const player = { x: 0, z: 0, y: 0, vy: 0, yaw: 0, pitch: 0, onGround: true, lastCh: '', grace: 0, bob: 0, hjerter: 5 };
+const venn = { m: makeRobot(false, VALG.venn), path: [], timer: 0, treff: 0, cd: 0, flash: 0, ond: false, r: null }; scene.add(venn.m);
+venn.lys = new THREE.PointLight(0xff8a00, 0, 7); venn.lys.position.set(0, 4, 0); venn.m.add(venn.lys);
+const hand = new THREE.Mesh(canGeo, CANMAT[1]); hand.position.set(.36, -.32, -.9); hand.rotation.set(.2, 0, .3); hand.scale.setScalar(.5); camera.add(hand);
+// Berøringsskjerm: på = vi har sett en berøring (eller skjermen er en "grov peker"), f/s = styrespaken
+const TOUCH = { på: matchMedia('(pointer: coarse)').matches, f: 0, s: 0, lop: false };
+if (TOUCH.på) document.body.classList.add('touch');
+let plukketBoks = false, state = 'meny', t = 0, msgT = 0, beepT = 0, seenT = 0, varslet = false, wasLocked = false;
+const keys = {};
+
+const NETT = { peer: null, conn: null, rolle: null, spiller: false, modus: 'samarbeid' };
+let kastNr = 0;
+const tilkoblet = () => !!(NETT.conn && NETT.conn.open);
+const iNett = () => NETT.spiller && tilkoblet();
+const erGjest = () => iNett() && NETT.rolle === 'gjest';
+function nettSend(o) { if (iNett() || (o.t === 'start' && tilkoblet())) try { NETT.conn.send(o); } catch (e) {} }
+function sayAlle(txt, s) { say(txt, s); nettSend({ t: 'msg', s: txt, d: s }); }
+function say(txt, s = 2.4, tving = false) {
+  if (venn.ond && txt.startsWith('Ok-bot:') && !tving) return;   // ond Ok-bot hjelper deg ikke
+  $('msg').textContent = txt; $('msg').classList.add('on'); msgT = s;
+}
+function hud() {
+  const ak = iNett() ? andre.k : 0;
+  $('gems').innerHTML = Array.from({ length: target }, (_, i) => `<i class="${i < inv.krystaller ? 'on' : i < inv.krystaller + ak ? (NETT.modus === 'konkurranse' ? 'on2' : 'on') : ''}"></i>`).join('');
+  $('gemTxt').textContent = iNett() && NETT.modus === 'konkurranse' ? `Du ${inv.krystaller} · ${andre.navn} ${ak}` : `${inv.krystaller + ak}/${target}`;
+  $('etasje').textContent = UTE.aktiv ? 'Ute' : cur.def.navn;
+  const mal = bossMal(); $('malChip').hidden = !mal; if (mal) $('malChip').textContent = mal;
+  $('andreChip').hidden = !iNett();
+  if (iNett()) $('andreChip').textContent = `${andre.navn}: ${(L[andre.et] && L[andre.et].def.navn) || '…'} · ♥ ${andre.hj}`;
+  $('hjerter').innerHTML = '♥'.repeat(Math.max(0, player.hjerter)) + `<i>${'♥'.repeat(Math.max(0, CFG.hjerter - player.hjerter))}</i>`;
+  const bt = [[inv.bokser, '#c23b2b', 'røde'], [inv.kraft[2], '#d8dde3', 'sølv'], [inv.kraft[3], '#f2c14e', 'gull']];
+  const nb = nesteBoks();
+  $('nokkelChip').hidden = !inv.nokler.length;
+  $('nokkelChip').innerHTML = inv.nokler.map(n => `<svg viewBox="0 0 22 14" aria-label="${n.navn} nøkkel"><circle cx="5" cy="7" r="3.6" fill="none" stroke="${n.farge}" stroke-width="2.4"/><path d="M8.5 7H21M17 7v4M13.5 7v3" stroke="${n.farge}" stroke-width="2.4" fill="none"/></svg>`).join('');
+  $('tBoks').querySelector('i').style.background = nb ? bt[nb - 1][1] : 'transparent';
+  $('boksChip').innerHTML = bt.map(([n, f, navn], i) => (n || i === 0) ? `<span class="${nb === i + 1 ? 'valgt' : ''}" title="${navn} bokser"><i style="background:${f}"></i>${n}</span>` : '').join('');
+}
+const antBokser = () => inv.bokser + inv.kraft[2] + inv.kraft[3];
+// Valgt boks: 1 = rød, 2 = sølv, 3 = gull. Er den valgte tom, brukes den sterkeste du har.
+let valgtBoks = 1;
+const harBoks = d => d === 1 ? inv.bokser : inv.kraft[d];
+const nesteBoks = () => harBoks(valgtBoks) ? valgtBoks : [3, 2, 1].find(d => harBoks(d)) || 0;
+const BOKSNAVN = { 1: 'Rød boks', 2: 'Sølvboks', 3: 'Gullboks' };
+function velgBoks(d) { if (harBoks(d)) { valgtBoks = d; hud(); say(`Valgt: ${BOKSNAVN[d]} (${d} i skade)`, 1.4); } else say(`Du har ingen ${BOKSNAVN[d].toLowerCase()}er.`, 1.4); }
+
+function setFloor(key) {
+  if (cur) cur.group.visible = false;
+  cur = L[key]; cur.group.visible = true;
+  const n = niva(cur.def);
+  if (n === 0) { hemiBase = .05; maaneBase = 0; scene.fog = new THREE.Fog(0x000000, 1, 16); scene.background = new THREE.Color(0x000000); }
+  else if (n === 1) { hemiBase = .2; maaneBase = .14; scene.fog = new THREE.Fog(0x0b0a09, 5, 28); scene.background = new THREE.Color(0x0b0a09); }
+  else { hemiBase = .09; maaneBase = .1; scene.fog = new THREE.Fog(0x07080a, 3, 19); scene.background = new THREE.Color(0x07080a); }
+  hemi.intensity = hemiBase; maane.intensity = maaneBase; settLykt(); poolT = 0;
+  hud();
+}
+function goTo(key, arrive) {
+  setFloor(key); const s = cur.spes[arrive] || [1, 1], d = cur.trappDir[arrive];
+  player.x = center(s[0]); player.z = center(s[1]);
+  if (d && !blokk(cur, s[0] - d[0], s[1] - d[1])) {   // kom ut foran trappa, med ryggen mot den
+    player.x = center(s[0] - d[0]) + d[0] * .3; player.z = center(s[1] - d[1]) + d[1] * .3; player.yaw = Math.atan2(d[0], d[1]);
+  }
+  player.y = 0; player.lastCh = arrive; player.grace = 2;
+  if (!venn.ond) { venn.m.position.set(player.x, 0, player.z); venn.path = []; }
+  const n = niva(cur.def);
+  say(n === 0 ? 'Du gikk ned i kjelleren. Det er mørkt her...' : n === 1 ? `Du er i ${cur.def.navn}.` : `Du er i ${cur.def.navn}. Her oppe er spøkelsene slemme!`, 3);
+}
+
+// Kan spilleren stå et sted på gulvet nær nok til å plukke opp en krystall her?
+const NAA = 1.2;
+function kanNaas(lv, sp) {
+  if (sp.y > 2.35) return false;
+  const fri = (x, z) => ![[-RAD, -RAD], [RAD, -RAD], [-RAD, RAD], [RAD, RAD]].some(([ox, oz]) => isWall(lv, toCell(x + ox), toCell(z + oz)))
+    && !lv.solid.some(b => iBoks(b, x, z, RAD) && b.max.y > .3);
+  for (const r of [.35, .6, .85, 1.1]) for (let i = 0; i < 24; i++) {
+    const a = i / 24 * Math.PI * 2, x = sp.x + Math.cos(a) * r, z = sp.z + Math.sin(a) * r;
+    if (fri(x, z)) return true;
+  }
+  return false;
+}
+// =====================================================================
+//  SLUTTKAMPEN: alle krystallene i den gjemte kisten -> den rosa bossnøkkelen ->
+//  bossen i kjelleren -> den gylne nøkkelen -> ut inngangsdøra = vunnet
+// =====================================================================
+let BOSS = { på: false }, FLY = [];
+const BOSSFARGE = '#ff2bd6', NB4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+const harAlleKrystaller = () => inv.krystaller + (iNett() ? andre.k : 0) >= target;
+const iBossRom = (lv, x, z) => !!(BOSS.rom && BOSS.lv === lv && BOSS.dor && BOSS.dor.laas && BOSS.rom.has(z * lv.w + x));
+const flyGemMat = new THREE.MeshStandardMaterial({ color: 0x2ee87a, emissive: 0x0c8a3e, emissiveIntensity: 1, roughness: .2, flatShading: true });
+function bossMal() {
+  if (!BOSS.på || state !== 'spill' && state !== 'pause') return '';
+  if (!BOSS.kisteBrukt) return harAlleKrystaller() ? '📦 Finn den gjemte kisten' : '';
+  if (!BOSS.knust) return BOSS.dor && BOSS.dor.laas ? '🔑 Bossdøra er i kjelleren' : '☠ Slå bossen i kjelleren';
+  return BOSS.harUt ? '🚪 Gå ut inngangsdøra' : '🔑 Ta den gylne nøkkelen';
+}
+// Velg bossrommet: et rom i kjelleren som stenges av én dør, uten trapper inni
+function bossOppsett(inn, R) {
+  BOSS = { på: !!CFG.bossKamp && !(NETT.spiller && NETT.modus === 'konkurranse'), varslet: false, kisteBrukt: false, knust: false, harUt: false, utBeskjedT: 0 };
+  if (!BOSS.på) return;
+  const nokler = Object.keys(L).sort((a, b) => niva(L[a].def) - niva(L[b].def) || (a < b ? -1 : 1));
+  const lv = L[nokler[0]], e = inn[nokler[0]]; BOSS.lv = lv;
+  if (!e) return;
+  const fri0 = naabare(lv, e, new Set()), trapper = ['N', 'O'].map(c => lv.spes[c]).filter(Boolean);
+  let best = null;
+  for (const d of lv.dorer) {
+    const k = d.z * lv.w + d.x; if (!fri0.has(k)) continue;
+    const fri1 = naabare(lv, e, new Set([k])), rom = [...fri0].filter(c => c !== k && !fri1.has(c) && !lv.blokk.has(c));
+    if (rom.length < 5 || rom.length > fri0.size * .5) continue;
+    if (trapper.some(([x, z]) => !(x === e[0] && z === e[1]) && !NB4.some(([dx, dz]) => fri1.has((z + dz) * lv.w + x + dx)))) continue;   // trappene må nås
+    if (!best || Math.abs(rom.length - 24) < Math.abs(best.rom.length - 24)) best = { d, k, rom, fri1 };   // et passe stort rom
+  }
+  let celle;
+  if (best) {
+    const d = best.d; d.laas = { farge: BOSSFARGE, navn: 'rosa', boss: true }; lv.laast.add(best.k); hengeLaas(d, BOSSFARGE);
+    const s = label('☠ BOSS', BOSSFARGE); s.position.set(d.cx, 2.65, d.cz); s.scale.set(1.2, .3, 1); lv.group.add(s);
+    BOSS.dor = d; BOSS.rom = new Set(best.rom);
+    const avst = c => Math.abs(c % lv.w - d.x) + Math.abs((c / lv.w | 0) - d.z);
+    celle = best.rom.reduce((a, c) => avst(c) > avst(a) ? c : a);   // lengst inne i rommet
+    // vanlige roboter skal ikke bli stengt inne hos bossen
+    const ute = [...best.fri1].filter(c => !lv.blokk.has(c) && !lv.dorMap.has(c) && !erDor(lv, c % lv.w, c / lv.w | 0));
+    for (const r of lv.roboter) { const c = toCell(r.m.position.z) * lv.w + toCell(r.m.position.x);
+      if (BOSS.rom.has(c) && ute.length) { const n = ute[Math.floor(R() * ute.length)]; r.m.position.set(center(n % lv.w), 0, center(n / lv.w | 0)); } }
+  } else { const a = [...fri0].filter(c => !lv.blokk.has(c)); celle = a[a.length - 1]; }   // ikke noe rom: bossen venter lengst unna trappa
+  if (celle != null) BOSS.celle = [celle % lv.w, celle / lv.w | 0];
+}
+// Lag bossen (sover til kisten er brukt), den gjemte kisten og inngangsdøra
+function bossLag(inn, R) {
+  if (!BOSS.på) return;
+  // kisten: i en blindgang eller et hjørne, ikke i bossrommet og ikke foran en dør eller trapp
+  const kand = [];
+  for (const k of Object.keys(L).sort()) { const l = L[k]; if (!inn[k]) continue;
+    const stengt = l === BOSS.lv && BOSS.dor ? new Set([BOSS.dor.z * l.w + BOSS.dor.x]) : new Set();
+    for (const c of naabare(l, inn[k], stengt)) { const x = c % l.w, z = c / l.w | 0;
+      if (!'.B'.includes(cellAt(l, x, z)) || l.blokk.has(c) || l.dorMap.has(c) || erDor(l, x, z)) continue;
+      if (NB4.some(([dx, dz]) => 'NOS'.includes(cellAt(l, x + dx, z + dz)) || erDor(l, x + dx, z + dz))) continue;
+      if (INNGANG && l === INNGANG.lv && Math.abs(x - INNGANG.x) + Math.abs(z - INNGANG.z) <= 2) continue;   // ikke ved inngangen
+      const vegger = NB4.filter(([dx, dz]) => isWall(l, x + dx, z + dz));
+      if (vegger.length >= 2) kand.push([l, x, z, vegger]); } }
+  let pool = kand.filter(a => a[3].length >= 3); if (pool.length < 2) pool = kand;
+  if (pool.length) { const [l, x, z, vegger] = pool[Math.floor(R() * pool.length)]; lagKiste(l, x, z, vegger[Math.floor(R() * vegger.length)]); }
+  // inngangsdøra: der dere startet, i ytterveggen
+  if (INNGANG && INNGANG.dir) lagUtgang(INNGANG.lv, INNGANG.x, INNGANG.z, INNGANG.dir);
+  if (!BOSS.kiste || !BOSS.ut || !BOSS.celle) {   // kartet har ikke plass til sluttkampen: vanlig slutt
+    for (const o of [BOSS.kiste, BOSS.ut]) if (o) o.lv.group.remove(o.g);
+    if (BOSS.dor) dorLaasOpp(BOSS.lv, BOSS.dor, false);
+    BOSS = { på: false }; return;
+  }
+  if (BOSS.celle) {
+    const lv = BOSS.lv, m = makeRobot(true, 0x5b1a73), horn = M(0xe8dcc8, { roughness: .5 });
+    for (const sx of [-1, 1]) { const h = new THREE.Mesh(new THREE.ConeGeometry(.07, .34, 8), horn); h.position.set(sx * .3, 2.14, 0); h.rotation.z = -sx * .5; h.castShadow = true; m.add(h); }
+    m.scale.set(1.45, 1.18, 1.45); m.position.set(center(BOSS.celle[0]), 0, center(BOSS.celle[1])); m.visible = false; lv.group.add(m);
+    const liv = Math.round(CFG.bossLiv);
+    const r = { m, boss: true, borte: true, state: 'vandre', path: [], timer: 0, wait: 1, noise: null, lost: 0, last: null, dod: 0, max: liv, liv, stun: 0, flash: 0, dead: 0, hp: hpSprite() };
+    r.hp.position.y = 2.5; m.add(r.hp); drawHp(r); lv.roboter.push(r); BOSS.r = r;   // sist i lista, likt hos begge spillerne
+  }
+}
+function lagKiste(lv, x, z, [dx, dz]) {
+  const g = new THREE.Group(), tre = M(0x6b4423, { roughness: .85 }), jern = M(0x34383c, { metalness: .7, roughness: .4 });
+  const glod = new THREE.MeshStandardMaterial({ color: 0x1f6b3f, emissive: 0x3cf08a, emissiveIntensity: 0, roughness: .4 });
+  box(g, .9, .45, .55, tre, 0, .225, 0);
+  for (const sx of [-.33, .33]) box(g, .06, .47, .57, jern, sx, .225, 0);
+  const lokk = new THREE.Group(); lokk.position.set(0, .45, -.275); g.add(lokk);
+  box(lokk, .92, .14, .57, tre, 0, .07, .285); for (const sx of [-.33, .33]) box(lokk, .06, .16, .59, jern, sx, .07, .285);
+  box(lokk, .18, .16, .05, glod, 0, -.02, .58);   // låsen foran gløder når du har alle krystallene
+  g.position.set(center(x) + dx * .5, 0, center(z) + dz * .5); g.rotation.y = Math.atan2(-dx, -dz);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); g.userData.dyn = true; lv.group.add(g);
+  BOSS.kiste = { lv, g, lokk, glod, x: g.position.x, z: g.position.z };
+}
+function lagUtgang(lv, x, z, [dx, dz]) {
+  const g = new THREE.Group(), tre = M(0x4a2c17, { roughness: .7 }), karm = M(0xe8e0d0, { roughness: .6 });
+  box(g, 1.3, 2.3, .06, tre, 0, 1.15, 0);
+  for (const py of [.6, 1.1]) box(g, 1.0, .35, .08, M(0x3d2312, { roughness: .8 }), 0, py, 0);
+  box(g, .12, 2.42, .12, karm, -.71, 1.21, 0); box(g, .12, 2.42, .12, karm, .71, 1.21, 0); box(g, 1.54, .12, .12, karm, 0, 2.42, 0);
+  box(g, .5, .45, .07, new THREE.MeshBasicMaterial({ map: NATT }), 0, 1.75, 0);   // vindu: natta ute
+  box(g, .06, .06, .1, MAT.metall, -.45, 1.05, .06);
+  const laasMat = M('#f2c14e', { emissive: '#f2c14e', emissiveIntensity: .5, metalness: .7, roughness: .3 });
+  const laas = box(g, .22, .26, .12, laasMat, -.45, .9, .08);
+  const skilt = label('UTGANG', '#3cf08a'); skilt.position.set(0, 2.72, .1); skilt.scale.set(1.1, .28, 1); g.add(skilt);
+  g.position.set(center(x) + dx * (C / 2 - .04), 0, center(z) + dz * (C / 2 - .04)); g.rotation.y = Math.atan2(-dx, -dz);
+  g.userData.dyn = true; lv.group.add(g);
+  BOSS.ut = { lv, g, laas, x: center(x) + dx * C / 2, z: center(z) + dz * C / 2 };
+}
+function brukKiste(lokal) {
+  if (BOSS.kisteBrukt || !BOSS.kiste) return;
+  if (lokal && !harAlleKrystaller()) { say(`En gammel kiste med en grønn lås. Ok-bot: «Kanskje krystallene skal ligge her? ${iNett() ? 'Dere' : 'Du'} har ${inv.krystaller + (iNett() ? andre.k : 0)} av ${target}.»`, 4); return; }
+  const k = BOSS.kiste; BOSS.kisteBrukt = true; k.lokk.rotation.x = -1.3; k.glod.emissiveIntensity = 0;
+  if (lokal) {
+    for (let i = 0; i < Math.min(target, 12); i++) {   // krystallene flyr ned i kisten
+      const m = new THREE.Mesh(gemGeo, flyGemMat); m.scale.y = 1.5; m.visible = false; cur.group.add(m);
+      FLY.push({ m, a: new THREE.Vector3(player.x, player.y + 1.2, player.z), b: new THREE.Vector3(k.x, .4, k.z), t: -i * .13, dur: .55, ferdig: () => tone(900 + i * 70, .08, 'sine', .05) });
+    }
+    nettSend({ t: 'plukk', type: 'kiste', et: k.lv.key });
+    if (BOSS.dor) { inv.nokler.push({ id: BOSS.dor.id, farge: BOSSFARGE, navn: 'rosa', et: BOSS.lv.key }); SFX.laas();
+      say(`Krystallene forsvant ned i kisten... og der lå den rosa bossnøkkelen! Bossdøra er i ${BOSS.lv.def.navn}. Ta med mange bokser!`, 6); }
+    else say(`Kisten smalt igjen... Et brøl fra ${BOSS.lv.def.navn}! Bossen har våknet. Ta med mange bokser!`, 6);
+  } else say(BOSS.dor ? `${andre.navn} la krystallene i kisten og fikk den rosa bossnøkkelen!` : `${andre.navn} la krystallene i kisten. Bossen har våknet!`, 4);
+  if (!erGjest() && BOSS.r && BOSS.r.borte) { const r = BOSS.r; r.borte = false; r.m.visible = true; r.state = 'vandre'; r.path = []; }   // bossen våkner (verten styrer den)
+  hud();
+}
+function bossKnust(r, lv) {
+  r.borte = true; r.m.visible = false; r.flash = 0; r.m.userData.metal.emissive.setHex(0); slattUt++;
+  SFX.boom(); setTimeout(() => SFX.boom(), 250); eksplosjon(lv, r); eksplosjon(lv, r);
+  const p = r.m.position; lagUtNokkel(lv, p.x, p.z); nettSend({ t: 'dropp', hva: 'ut', et: lv.key, x: p.x, z: p.z });
+  sayAlle('Ok-bot: «OK OK OK! Bossen er knust! Den mistet en gyllen nøkkel: nøkkelen ut av huset!»', 5);
+}
+function lagUtNokkel(lv, x, z) {
+  if (BOSS.utNokkel) return;
+  BOSS.knust = true;
+  const g = new THREE.Group(), m = M('#f2c14e', { emissive: '#f2c14e', emissiveIntensity: .9, metalness: .8, roughness: .25 });
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.12, .035, 8, 18), m); ring.position.x = -.22; g.add(ring);
+  box(g, .36, .05, .05, m, .06, 0, 0); box(g, .05, .1, .05, m, .2, -.07, 0); box(g, .05, .08, .05, m, .12, -.06, 0);
+  if (isWall(lv, toCell(x), toCell(z))) { x = center(toCell(x)); z = center(toCell(z)); }
+  g.position.set(x, .4, z); lv.group.add(g); BOSS.utNokkel = g; BOSS.utLv = lv; hud();
+}
+function taUtNokkel(lokal) {
+  const g = BOSS.utNokkel; if (g && g.parent) g.parent.remove(g);
+  if (BOSS.harUt) return;
+  BOSS.harUt = true; if (BOSS.ut) BOSS.ut.laas.visible = false;
+  if (lokal) { SFX.gem(); nettSend({ t: 'plukk', type: 'utnokkel', et: (BOSS.utLv || cur).key }); say('Du har nøkkelen ut av huset! Gå til inngangsdøra der du startet.', 5); }
+  else say(`${andre.navn} har nøkkelen ut! Gå til inngangsdøra der dere startet.`, 4);
+  hud();
+}
+function bossOppdater(dt) {   // kalles fra update(); true = spillet er over
+  for (let i = FLY.length - 1; i >= 0; i--) { const f = FLY[i]; f.t += dt; if (f.t < 0) continue;
+    const k = Math.min(1, f.t / f.dur); f.m.visible = true; f.m.position.lerpVectors(f.a, f.b, k); f.m.position.y += Math.sin(k * Math.PI) * .7; f.m.rotation.y += dt * 9;
+    if (k >= 1) { f.m.parent && f.m.parent.remove(f.m); FLY.splice(i, 1); f.ferdig && f.ferdig(); } }
+  if (!BOSS.på) return false;
+  const k = BOSS.kiste; if (k && !BOSS.kisteBrukt && harAlleKrystaller()) k.glod.emissiveIntensity = .7 + .6 * Math.sin(t * 4);
+  const u = BOSS.utNokkel; if (u && u.parent) { u.rotation.y += dt * 1.6; u.position.y = .4 + Math.sin(t * 2.4) * .06; }
+  BOSS.utBeskjedT -= dt;
+  const ut = BOSS.ut;
+  if (ut && ut.lv === cur && Math.hypot(player.x - ut.x, player.z - ut.z) < .8 && player.y < 1) {
+    if (BOSS.harUt) { SFX.laas(); nettSend({ t: 'ut' }); vinn(); return true; }
+    if (BOSS.utBeskjedT <= 0) { BOSS.utBeskjedT = 4; SFX.clank();
+      say(!BOSS.kisteBrukt ? 'Inngangsdøra har en gyllen lås. Finn alle krystallene og den gjemte kisten først.' : 'Inngangsdøra er låst. Det er bossen som har den gylne nøkkelen!', 3.5); }
+  }
+  return false;
+}
+
+// Inngangen: ruta nærmest S som ligger inntil en yttervegg (ikke bak en låst dør, ikke i en døråpning eller foran en trapp).
+// Dere starter her med ryggen mot veggen, og i sluttkampen er inngangsdøra i den veggen.
+let INNGANG = null;
+function finnInngang(lv, s) {
+  const ytre = (x, z) => x <= 0 || z <= 0 || x >= lv.w - 1 || z >= lv.h - 1;
+  const sett = new Set([s[1] * lv.w + s[0]]), q = [s]; let reserve = null;
+  while (q.length) { const [x, z] = q.shift(), c = z * lv.w + x;
+    if ('.BKS'.includes(cellAt(lv, x, z)) && !lv.dorMap.has(c) && !erDor(lv, x, z) && !NB4.some(([dx, dz]) => 'NO'.includes(cellAt(lv, x + dx, z + dz)) || erDor(lv, x + dx, z + dz))) {
+      const dir = NB4.find(([dx, dz]) => isWall(lv, x + dx, z + dz) && ytre(x + dx, z + dz));
+      if (dir) return { lv, x, z, dir };
+      if (!reserve) { const d2 = NB4.find(([dx, dz]) => isWall(lv, x + dx, z + dz)); if (d2) reserve = { lv, x, z, dir: d2 }; } }
+    for (const [dx, dz] of NB4) { const nx = x + dx, nz = z + dz, k = nz * lv.w + nx;
+      if (!sett.has(k) && !isWall(lv, nx, nz) && !lv.blokk.has(k) && !lv.laast.has(k)) { sett.add(k); q.push([nx, nz]); } } }
+  return reserve || { lv, x: s[0], z: s[1], dir: null };
+}
+function vedInngang(grace) {   // sett spilleren ved inngangen, med ansiktet inn i huset
+  const I = INNGANG; setFloor(I.lv.key);
+  const [dx, dz] = I.dir || [0, -1];
+  Object.assign(player, { x: center(I.x), z: center(I.z), y: 0, vy: 0, yaw: Math.atan2(dx, dz), pitch: 0, lastCh: cellAt(I.lv, I.x, I.z), grace });
+  if (NETT.spiller && NETT.rolle === 'gjest') for (const sd of [1, -1]) {   // ikke stå oppå hverandre: ett steg til siden langs veggen
+    const nx = player.x - dz * 1.2 * sd, nz = player.z + dx * 1.2 * sd; if (!kolliderer(nx, nz)) { player.x = nx; player.z = nz; break; } }
+}
+
+function reset(fro = Math.floor(Math.random() * 1e9)) {
+  forlatUte();
+  const R = seeded(fro);   // samme frø gir samme krystaller på begge maskiner
+  for (const k in L) scene.remove(L[k].group);
+  L = {}; flying = []; biter = []; cur = null; slattUt = 0;
+  for (const k in ETASJER) L[k] = buildLevel(k);
+  // inngangen til hver etasje: start-ruta, eller trappa man kommer opp/ned
+  const sk = Object.keys(L).find(k => L[k].spes.S) || Object.keys(L)[0], inn = { [sk]: L[sk].spes.S || L[sk].spes.O || L[sk].spes.N }, ko = [sk];
+  while (ko.length) { const k = ko.shift(), def = L[k].def;
+    if (def.opp && L[def.opp] && !inn[def.opp]) { inn[def.opp] = L[def.opp].spes.N; ko.push(def.opp); }
+    if (def.ned && L[def.ned] && !inn[def.ned]) { inn[def.ned] = L[def.ned].spes.O; ko.push(def.ned); } }
+  let farge0 = 0;
+  FLY = []; bossOppsett(inn, R);   // bossrommet velges før de vanlige låste dørene
+  for (const k of Object.keys(L).sort()) farge0 += velgLaaser(L[k], inn[k], R, Math.round(CFG.laasteDorer), farge0);
+  INNGANG = finnInngang(L[sk], inn[sk] || [1, 1]);   // her starter dere, og her er døra ut
+  // fordel krystallene tilfeldig på gjemmestedene; den siste kommer fra roboten
+  // krystallene fordeles omtrent likt mellom etasjene, på tilfeldige gjemmesteder
+  const antRob = Object.values(L).reduce((n, l) => n + l.roboter.length, 0);
+  const perEt = Object.values(L).map(l => l.spots.filter(sp => kanNaas(l, sp) && !iBossRom(l, toCell(sp.x), toCell(sp.z))).map(sp => [l, sp, R()]).sort((a, b) => a[2] - b[2])).filter(a => a.length);
+  perEt.sort((a, b) => a[0][2] - b[0][2]);
+  const totalt = perEt.reduce((n, a) => n + a.length, 0);
+  const fraKart = Math.max(0, Math.min(totalt, CFG.krystallerForAVinne - (antRob ? 1 : 0)));
+  for (let i = 0, n = 0; n < fraKart; i++) { const a = perEt[i % perEt.length]; if (a.length) { const [lv, sp] = a.shift(); lagKrystall(lv, sp.x, sp.y, sp.z); n++; } }
+  target = fraKart + (antRob ? 1 : 0);
+  bossLag(inn, R);
+  inv.krystaller = 0; inv.nokler = []; inv.bokser = 0; inv.kraft = { 2: 0, 3: 0 }; valgtBoks = 1; lyktNivaa = 0; player.hjerter = Math.round(CFG.hjerter);
+  settAntallSpok(); lynT = rnd(10, 25); knirkT = rnd(8, 20); konge.visible = false; konge.userData.prat = 5; sagtLys = false;
+  vedInngang(2);
+  andre.k = 0; andre.grace = 0; kastNr = 0;
+  vennNormal(); venn.treff = 0; venn.m.position.set(player.x + .7, 0, player.z + .9); venn.path = []; plukketBoks = false;
+  varslet = false; startTid = performance.now(); hud();
+}
+
+// ---------- Farger på robotene ----------
+function brukFarger() {
+  venn.m.userData.metal.color.set(VALG.venn);
+  for (const k in L) for (const r of L[k].roboter) if (!r.boss) r.m.userData.metal.color.set(VALG.fiende);
+  for (const [id, hvem] of [['fVenn', 'venn'], ['fFiende', 'fiende']])
+    for (const b of $(id).children) b.classList.toggle('valgt', b.dataset.f === VALG[hvem]);
+}
+for (const [id, hvem] of [['fVenn', 'venn'], ['fFiende', 'fiende']]) {
+  $(id).innerHTML = FARGER[hvem].map(([navn, f]) => `<button class="sw" type="button" data-f="${f}" title="${navn}" aria-label="${navn}" style="background:${f}"></button>`).join('');
+  $(id).onclick = e => { const b = e.target.closest('.sw'); if (!b) return; VALG[hvem] = b.dataset.f; brukFarger(); lagreValg(); };
+}
+function lagreValg() { try { localStorage.setItem('okbot-farger', JSON.stringify(VALG)); } catch (e) {} }
+try { const v = JSON.parse(localStorage.getItem('okbot-farger') || '{}'); if (v.venn) VALG.venn = v.venn; if (v.fiende) VALG.fiende = v.fiende; } catch (e) {}
+
+// ---------- Kaste, lyd og robot-hjerne ----------
+function kast() {
+  const dmg = nesteBoks();
+  if (!dmg) { say('Du har ingenting å kaste. Finn en boks og høyreklikk for å plukke den opp!'); return; }
+  if (dmg === 1) inv.bokser--; else inv.kraft[dmg]--;
+  SFX.kast(); hud();
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  const m = new THREE.Mesh(canGeo, CANMAT[dmg]); m.position.copy(camera.position).addScaledVector(dir, .25); m.castShadow = true;
+  m.userData = { v: dir.multiplyScalar(CFG.kasteKraft).add(new THREE.Vector3(0, 2, 0)), noise: false, traff: false, lv: cur, dmg, id: (NETT.rolle || 's') + (kastNr++) };
+  cur.group.add(m); flying.push(m);
+  const u = m.userData; nettSend({ t: 'kast', id: u.id, et: cur.key, p: m.position.toArray(), v: u.v.toArray(), dmg });
+}
+function kolliderer(x, z) {
+  return [[-RAD, -RAD], [RAD, -RAD], [-RAD, RAD], [RAD, RAD]].some(([ox, oz]) => isWall(cur, toCell(x + ox), toCell(z + oz)))
+    || cur.solid.some(b => iBoks(b, x, z, RAD) && player.y < b.max.y - .05)
+    || cur.dorer.some(d => Math.abs(d.ang) < .5 && iBoks(d.boks, x, z, RAD) && player.y < d.boks.max.y);
+}
+function besvim() {   // i multiplayer: våkn opp ved starten i stedet for å tape
+  player.hjerter = Math.round(CFG.hjerter);
+  vedInngang(3);
+  venn.m.position.set(player.x, 0, player.z); venn.path = [];
+  say('Du besvimte, men våknet ved starten med fulle hjerter.', 3.5); hud();
+}
+function skade(kilde) {
+  player.hjerter--; hud(); SFX.au(); $('au').style.opacity = 1; setTimeout(() => { $('au').style.opacity = 0; }, 160);
+  if (player.hjerter <= 0) { if (iNett()) { besvim(); return false; } tapt(); return true; }
+  player.grace = 2.5; kilde.stun = 1.6;
+  const dx = player.x - kilde.m.position.x, dz = player.z - kilde.m.position.z, d = Math.hypot(dx, dz) || 1;
+  for (let st = 1.6; st > 0; st -= .4) { const nx = player.x + dx / d * st, nz = player.z + dz / d * st; if (!kolliderer(nx, nz)) { player.x = nx; player.z = nz; break; } }
+  const igjen = player.hjerter === 1 ? 'Bare ett hjerte igjen!' : `${player.hjerter} hjerter igjen.`;
+  say(kilde.spokelse ? `Uuuh! Et spøkelse traff deg. ${igjen}` : `Au! ${kilde.boss ? 'Bossen' : 'Roboten'} tok et hjerte. ${igjen}`, 2.4);
+  return false;
+}
+// ---------- Plukke opp med høyreklikk ----------
+let naerTing = null;
+function finnNaerTing() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let best = null, bestS = 1e9;
+  const vurder = (obj, d, type, tekst) => {
+    const dx = obj.position.x - player.x, dz = obj.position.z - player.z, dot = (dx * fx + dz * fz) / (d || 1);
+    const sc = d - dot * .7; if (sc < bestS) { bestS = sc; best = { obj, type, tekst }; }
+  };
+  for (const m of cur.krystaller) { const d = Math.hypot(m.position.x - player.x, m.position.z - player.z);
+    if (d < NAA && Math.abs(m.position.y - (player.y + .9)) < 1.5) vurder(m, d, 'krystall', 'plukk opp krystallen'); }
+  for (const m of cur.bokser) { const d = Math.hypot(m.position.x - player.x, m.position.z - player.z);
+    if (!m.userData.cool && d < 1.25 && Math.abs(m.position.y - player.y) < 1.6) vurder(m, d, 'boks', `plukk opp ${BOKSNAVN[m.userData.dmg || 1].toLowerCase()}`); }
+  for (const n of cur.nokler) { const d = Math.hypot(n.position.x - player.x, n.position.z - player.z);
+    if (d < 1.3 && player.y < 1.2) vurder(n, d - .3, 'nokkel', `plukk opp den ${n.userData.dor.laas ? n.userData.dor.laas.navn : ''} nøkkelen`); }
+  for (const g of cur.gaver) { const d = Math.hypot(g.position.x - player.x, g.position.z - player.z);
+    if (d < 1.4 && player.y < 1) vurder(g, d, 'gave', 'åpne gaven'); }
+  const k = BOSS.kiste; if (k && k.lv === cur && !BOSS.kisteBrukt) { const d = Math.hypot(k.x - player.x, k.z - player.z);
+    if (d < 1.5 && player.y < 1.2) vurder(k.g, d, 'kiste', harAlleKrystaller() ? 'legg krystallene i kisten' : 'se på den gamle kisten'); }
+  const u = BOSS.utNokkel; if (u && u.parent && BOSS.utLv === cur) { const d = Math.hypot(u.position.x - player.x, u.position.z - player.z);
+    if (d < 1.4 && player.y < 1.2) vurder(u, d - .3, 'utnokkel', 'plukk opp den gylne nøkkelen'); }
+  return best;
+}
+function plukkOpp() {
+  const n = naerTing || finnNaerTing(); if (!n) return;
+  naerTing = null;
+  if (n.type === 'krystall') {
+    const m = n.obj; cur.group.remove(m); cur.krystaller.splice(cur.krystaller.indexOf(m), 1); inv.krystaller++; SFX.gem(); hud();
+    nettSend({ t: 'plukk', type: 'krystall', id: m.userData.id, et: cur.key });
+    if (sjekkSlutt()) return;
+    say(iNett() && NETT.modus === 'samarbeid' ? `Ok-bot: «OK!» Dere har ${inv.krystaller + andre.k} av ${target} krystaller.` : `Ok-bot: «OK!» Du har ${inv.krystaller} av ${target} krystaller.`);
+  } else if (n.type === 'boks') {
+    const m = n.obj, dm = m.userData.dmg || 1; if (dm === 1) inv.bokser++; else inv.kraft[dm]++;
+    cur.group.remove(m); cur.bokser.splice(cur.bokser.indexOf(m), 1); SFX.plukk(); hud(); nettSend({ t: 'plukk', type: 'boks', id: m.userData.id, et: cur.key });
+    if (!plukketBoks) say('Du plukket opp en boks. Venstreklikk for å kaste den.', 2.2); plukketBoks = true;
+  } else if (n.type === 'nokkel') {
+    const g = n.obj, d = g.userData.dor; cur.group.remove(g); cur.nokler.splice(cur.nokler.indexOf(g), 1);
+    if (d.laas) inv.nokler.push({ id: d.id, farge: d.laas.farge, navn: d.laas.navn, et: cur.key });
+    SFX.gem(); hud(); nettSend({ t: 'plukk', type: 'nokkel', id: g.userData.id, et: cur.key });
+    say(d.laas ? `Du fant den ${d.laas.navn} nøkkelen! Gå til den ${d.laas.navn} døra i ${cur.def.navn}.` : 'Du fant en nøkkel.', 3.2);
+  } else if (n.type === 'gave') { nettSend({ t: 'plukk', type: 'gave', id: n.obj.userData.id, et: cur.key }); aapneGave(n.obj); }
+  else if (n.type === 'kiste') brukKiste(true);
+  else if (n.type === 'utnokkel') taUtNokkel(true);
+}
+function aapneGave(g) {
+  cur.group.remove(g); cur.gaver.splice(cur.gaver.indexOf(g), 1); SFX.jingle();
+  for (let i = 0; i < 24; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(.05, .05, .01), new THREE.MeshBasicMaterial({ color: pick(GAVEFARGER) }));
+    b.position.set(g.position.x, .4, g.position.z); b.userData = { v: new THREE.Vector3(rnd(-2, 2), rnd(3, 6), rnd(-2, 2)), liv: rnd(1, 1.8) }; cur.group.add(b); biter.push(b);
+  }
+  let type = ['mat', 'mat', 'mat', 'lykt', 'lykt', 'kraft', 'kraft', 'kraft'][Math.floor(Math.random() * 8)];
+  if (type === 'lykt' && lyktNivaa >= 3) type = 'kraft';
+  if (type === 'mat') {
+    const mat = ['Pepperkaker', 'Ribbe', 'Risgrøt', 'Klementiner', 'Julekake', 'Marsipangris'][Math.floor(Math.random() * 6)];
+    if (player.hjerter < 7) { player.hjerter++; say(`Gave: ${mat}! Du fikk et ekstra hjerte.`, 3); } else say(`Gave: ${mat}! Du har allerede 7 hjerter.`, 3);
+  } else if (type === 'lykt') { lyktNivaa++; settLykt(); say('Gave: En sterkere lommelykt! Den lyser lenger og bredere nå.', 3); }
+  else { const d = Math.random() < .55 ? 2 : 3; inv.kraft[d] += 3; say(`Gave: 3 ${d === 3 ? 'gullbokser' : 'sølvbokser'}! De gir ${d} i skade.`, 3.2); }
+  hud();
+}
+function lagLyd(x, z, lv) {
+  if (erGjest() || (lv !== cur && !(iNett() && andre.et === lv.key))) return; let hort = false;
+  for (const r of lv.roboter) { if (r.state === 'jakt' || r.dead > 0 || r.borte) continue;
+    if (Math.hypot(r.m.position.x - x, r.m.position.z - z) < 16) { r.noise = [toCell(x), toCell(z)]; r.state = ''; r.path = []; hort = true; } }
+  if (hort && lv === cur) say('Klonk! Den skumle roboten hørte lyden...', 2);
+}
+function eksplosjon(lv, r) {
+  const p = r.m.position;
+  for (let i = 0; i < 18; i++) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(r2(.08, .22), r2(.08, .22), r2(.08, .22)), i % 3 ? r.m.userData.metal : new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
+    b.position.set(p.x, r2(.5, 2), p.z); b.userData = { v: new THREE.Vector3(r2(-4, 4), r2(2, 7), r2(-4, 4)), liv: r2(1.2, 2) };
+    lv.group.add(b); biter.push(b);
+  }
+}
+function treff(r, lv, dmg = 1) {
+  r.liv = Math.max(0, r.liv - dmg); r.flash = .15; r.m.userData.metal.emissive.setHex(0xffffff); SFX.treff(); drawHp(r);
+  if (r.liv > 0) {
+    r.stun = r.boss ? .35 : .8; r.state = 'jakt'; r.lost = 2.5; r.last = cellOf(player); r.path = [];
+    sayAlle((dmg > 1 ? `Kraftig treff (${dmg})! ` : 'Treff! ') + (r.liv === 1 ? 'Bare 1 liv igjen!' : `${r.okbot ? 'Ok-bot' : r.boss ? 'Bossen' : 'Roboten'} har ${r.liv} liv igjen.`), 2);
+    return;
+  }
+  if (r.boss) { bossKnust(r, lv); return; }
+  if (r.okbot) { blirGod(r, lv); return; }
+  r.dead = CFG.robotBorte; r.m.visible = false; r.dod++; slattUt++; SFX.boom(); r.flash = 0; r.m.userData.metal.emissive.setHex(0);
+  const p = r.m.position; eksplosjon(lv, r);
+  if (r.dod >= CFG.robotRunder) {
+    r.borte = true; r.dead = 0;
+    const igjen = Object.values(L).reduce((n, l) => n + l.roboter.filter(x => !x.borte && !x.okbot && !x.boss).length, 0);
+    if (!igjen) {
+      const m = lagKrystall(lv, p.x, .35, p.z, 'dropp'); m.scale.multiplyScalar(1.7); m.material.emissiveIntensity = 1.6;
+      nettSend({ t: 'dropp', et: lv.key, x: p.x, y: .35, z: p.z });
+      sayAlle('Ok-bot: «OK OK OK! Roboten er knust for godt, og den slapp den siste krystallen!»', 4.5);
+    } else sayAlle(`Roboten er knust for godt! Det er ${igjen} ${igjen === 1 ? 'robot' : 'roboter'} igjen.`, 3.5);
+    return;
+  }
+  sayAlle(`Ok-bot: «OK! Roboten ble slått ut!» Den kommer tilbake et annet sted med ${livFor(r.dod)} liv...`, 3.5);
+}
+function gjenoppsta(r, lv) {
+  r.max = r.liv = livFor(r.dod); drawHp(r);
+  let c = null;
+  for (let i = 0; i < 100 && !c; i++) { const k = randomFloor(lv); if (Math.hypot(center(k[0]) - player.x, center(k[1]) - player.z) > 12) c = k; }
+  c = c || randomFloor(lv);
+  r.m.position.set(center(c[0]), 0, center(c[1])); r.m.visible = true;
+  Object.assign(r, { state: 'vandre', path: [], noise: null, wait: 1, stun: 0 });
+  sayAlle(`Ok-bot: «Ikke ok... roboten er tilbake med ${r.max} liv!»`, 2.8);
+}
+const LANGT = { x: -9999, z: -9999, y: 0 };
+function malSpiller(lv, r) {   // den spilleren som er nærmest roboten i samme etasje
+  const p = r.m.position; let best = LANGT, bd = 1e9;
+  if (lv === cur) { best = player; bd = Math.hypot(player.x - p.x, player.z - p.z); }
+  if (iNett() && andre.et === lv.key && Math.hypot(andre.x - p.x, andre.z - p.z) < bd) best = andre;
+  return best;
+}
+function updateRobot(r, lv, dt) {
+  const P = malSpiller(lv, r), fart = CFG.robotJaktFart * (r.boss ? 1.15 : 1);
+  const p = r.m.position, dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz) || .001;
+  const foran = (dx * Math.sin(r.m.rotation.y) + dz * Math.cos(r.m.rotation.y)) / d > .35;
+  const ser = d < CFG.robotSerLangt && (foran || d < 3) && sees(lv, p.x, p.z, P.x, P.z);
+  r.timer -= dt;
+  if (ser) {
+    if (r.state !== 'jakt') { r.state = 'jakt'; r.noise = null; if (P === player) { say(r.okbot ? 'Ok-bot: «Jeg ser deg!»' : 'Ok-bot: «Ikke ok! Den skumle roboten har sett deg. Løp!»', 2.5, r.okbot); tone(1300, .15, 'square', .06); } }
+    r.lost = 2.5; r.last = cellOf(P);
+    if (d < 2.2) { const st = fart * dt, nx = p.x + dx / d * st, nz = p.z + dz / d * st;
+      if (!blokk(lv, toCell(nx), toCell(p.z))) p.x = nx; if (!blokk(lv, toCell(p.x), toCell(nz))) p.z = nz;
+      r.m.rotation.y = turn(r.m.rotation.y, Math.atan2(dx, dz), dt * 10); r.path = []; }
+    else { if (r.timer <= 0 || !r.path.length) { r.path = findPath(lv, cellOf(p), r.last); r.path.shift(); r.timer = .35; } walk(r, fart, dt); }
+    return;
+  }
+  if (r.state === 'jakt') {
+    r.lost -= dt;
+    if (!r.path.length && r.last) { r.path = findPath(lv, cellOf(p), r.last); r.last = null; }
+    walk(r, fart, dt);
+    if (r.lost <= 0 || !r.path.length) { r.state = 'vandre'; r.path = []; r.wait = 1; }
+    return;
+  }
+  if (r.noise) {
+    if (r.state !== 'lytt') { r.state = 'lytt'; r.path = findPath(lv, cellOf(p), r.noise); r.wait = 2; }
+    if (walk(r, fart * .85, dt)) { r.wait -= dt; r.m.rotation.y += dt * 2.5; if (r.wait <= 0) { r.noise = null; r.state = 'vandre'; r.wait = .5; } }
+    return;
+  }
+  r.state = 'vandre';
+  if (!r.path.length) { r.wait -= dt; if (r.wait <= 0) { r.path = findPath(lv, cellOf(p), randomFloor(lv, r.boss)); r.wait = rnd(.5, 2); } }
+  else walk(r, fart * .6, dt);
+}
+function vennNormal() {
+  const m = venn.m;
+  if (venn.r) { m.remove(venn.r.hp); venn.r = null; }
+  venn.ond = false; scene.add(m); m.visible = true; m.scale.setScalar(.55);
+  m.userData.metal.color.set(VALG.venn); m.userData.metal.emissive.setHex(0); m.userData.eye.color.set(0x3cf08a); venn.lys.intensity = 0;
+}
+function vennTruffet(r) {
+  venn.treff++; venn.cd = 1.5; venn.flash = .25; venn.m.userData.metal.emissive.setHex(0xffffff);
+  tone(260, .2, 'sawtooth', .08, .5);
+  const p = venn.m.position, dx = p.x - r.m.position.x, dz = p.z - r.m.position.z, d = Math.hypot(dx, dz) || 1;
+  const nx = p.x + dx / d * 1.2, nz = p.z + dz / d * 1.2; if (!blokk(cur, toCell(nx), toCell(nz))) { p.x = nx; p.z = nz; } venn.path = [];
+  if (venn.treff >= 3) { blirOnd(); return; }
+  say(venn.treff === 2 ? 'Ok-bot: «Au! En gang til, så blir jeg skummel!»' : 'Ok-bot: «Au! Den skumle roboten traff meg. Pass på meg!»', 2.5);
+}
+function blirOnd() {
+  const m = venn.m, n = inv.krystaller;
+  inv.krystaller = 0; hud();
+  venn.ond = true; cur.group.add(m); m.scale.setScalar(.8);
+  m.userData.metal.emissive.setHex(0x550000); m.userData.eye.color.set(0xff2a2a); venn.lys.color.set(0xff2020); venn.lys.intensity = 1.2;
+  const r = { m, okbot: true, bar: n, state: 'jakt', path: [], timer: 0, wait: 1, noise: null, lost: 2.5, last: cellOf(player),
+    dod: 0, max: 10, liv: 10, stun: 1.5, flash: 0, dead: 0, hp: hpSprite() };
+  r.hp.position.y = 2.75; r.hp.scale.set(1.2 / .8, .19 / .8, 1); m.add(r.hp); drawHp(r);
+  cur.roboter.push(r); venn.r = r; player.grace = 1.5; SFX.boom();
+  say(`Ok-bot: «Ikke... ok... JEG ER SKUMMEL NÅ!${n ? ` Alle ${n} krystallene dine er mine!` : ''}»`, 4, true);
+}
+function blirGod(r, lv) {
+  const p = r.m.position, n = r.bar;
+  lv.roboter.splice(lv.roboter.indexOf(r), 1);
+  for (let i = 0; i < n; i++) { const a = i / Math.max(1, n) * Math.PI * 2; lagKrystall(lv, p.x + Math.cos(a) * .5, .3, p.z + Math.sin(a) * .5); }
+  const x = p.x, z = p.z; vennNormal(); venn.treff = 0; venn.m.position.set(x, 0, z); SFX.seg();
+  say(`Ok-bot: «Hæ? Hvor er jeg? Takk, nå er jeg meg selv igjen. OK!${n ? ' Her er krystallene dine.' : ''}»`, 4.5);
+}
+function updateVenn(dt) {
+  const p = venn.m.position, dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz);
+  venn.timer -= dt;
+  if (d > 14) { p.x = player.x; p.z = player.z; venn.path = []; }
+  if (d > 2) {
+    if (venn.timer <= 0 || !venn.path.length) { venn.path = findPath(cur, cellOf(p), cellOf(player)); venn.path.shift(); venn.timer = .5; }
+    walk(venn, d > 6 ? CFG.lopefart : CFG.fart * .9, dt); p.y = Math.abs(Math.sin(t * 10)) * .06;
+  } else { venn.path = []; venn.m.rotation.y = turn(venn.m.rotation.y, Math.atan2(dx, dz), dt * 4); p.y = Math.sin(t * 3) * .03; }
+}
+
+// ---------- Kart (R) og ting (E) ----------
+function markSeen() {
+  const px = toCell(player.x), pz = toCell(player.z);
+  for (let dz = -4; dz <= 4; dz++) for (let dx = -4; dx <= 4; dx++) {
+    const x = px + dx, z = pz + dz; if (x < 0 || z < 0 || x >= cur.w || z >= cur.h) continue;
+    if ((Math.abs(dx) <= 1 && Math.abs(dz) <= 1) || sees(cur, player.x, player.z, center(x), center(z))) cur.sett.add(z * cur.w + x);
+  }
+}
+function drawMap() {
+  const lv = cur, c = $('kartC'), S = 24;
+  if (c.width !== lv.w * S || c.height !== lv.h * S) { c.width = lv.w * S; c.height = lv.h * S; }
+  const g = c.getContext('2d'); g.fillStyle = '#05090a'; g.fillRect(0, 0, c.width, c.height);
+  g.font = 'bold 16px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let z = 0; z < lv.h; z++) for (let x = 0; x < lv.w; x++) {
+    if (!lv.sett.has(z * lv.w + x)) continue; const ch = cellAt(lv, x, z);
+    g.fillStyle = ch === '#' ? '#5d6f75' : lv.blokk.has(z * lv.w + x) ? '#3a3226' : '#1d2a2e'; g.fillRect(x * S, z * S, S, S);
+    if (ch === 'N' || ch === 'O') { g.fillStyle = '#f5c542'; g.fillText(ch === 'N' ? '▼' : '▲', x * S + S / 2, z * S + S / 2); }
+    const dr = lv.dorMap.get(z * lv.w + x);
+    if (dr) { g.fillStyle = dr.laas ? dr.laas.farge : '#8a6a44'; const tk = dr.laas ? 6 : 3;
+      if (dr.t === 1) g.fillRect(x * S + S / 2 - tk / 2, z * S + 3, tk, S - 6); else g.fillRect(x * S + 3, z * S + S / 2 - tk / 2, S - 6, tk); }
+  }
+  if (BOSS.harUt && BOSS.ut && BOSS.ut.lv === lv) { g.fillStyle = '#3cf08a'; g.font = 'bold 13px Nunito, sans-serif'; g.fillText('UT', BOSS.ut.x / C * S, BOSS.ut.z / C * S); }
+  g.save(); g.translate(player.x / C * S, player.z / C * S); g.rotate(-player.yaw); g.fillStyle = '#fff';
+  g.beginPath(); g.moveTo(0, -9); g.lineTo(6, 7); g.lineTo(-6, 7); g.closePath(); g.fill(); g.restore();
+  $('kartT').textContent = 'Kart: ' + lv.def.navn;
+}
+function drawInv() {
+  $('invL').innerHTML = `<div class="rad"><i class="ic hj"></i>Hjerter<b>${player.hjerter}</b></div>
+    <div class="rad"><i class="ic lykt"></i>Lommelykt<b>${['Vanlig', 'Sterk', 'Sterkere', 'Supersterk'][lyktNivaa]}</b></div>
+    <div class="rad"><i class="ic boks"></i>Røde bokser (1 skade)<b>${inv.bokser}</b></div>
+    <div class="rad"><i class="ic solv"></i>Sølvbokser (2 skade)<b>${inv.kraft[2]}</b></div>
+    <div class="rad"><i class="ic gull"></i>Gullbokser (3 skade)<b>${inv.kraft[3]}</b></div>
+    ${inv.nokler.map(n => `<div class="rad"><i class="ic" style="background:${n.farge};border-radius:50%"></i>Nøkkel til den ${n.navn} døra (${L[n.et] ? L[n.et].def.navn : ''})<b>1</b></div>`).join('')}
+    <div class="rad"><i class="ic gem"></i>Grønne krystaller<b>${inv.krystaller} av ${target}</b></div>
+    ${iNett() ? `<div class="rad"><i class="ic gem" style="background:#ff9a3c"></i>${andre.navn}: krystaller<b>${andre.k}</b></div>` : ''}
+    <div class="rad"><i class="ic rob"></i>Robot slått ut<b>${slattUt} av ${CFG.robotRunder * Object.values(L).reduce((n, l) => n + l.roboter.filter(x => !x.okbot && !x.boss).length, 0)}</b></div>`;
+}
+
+// ---------- Skumle ting oppe: lyn, torden, knirk og spøkelser ----------
+let juleT = 0, lynT = 20, lynA = 0, knirkT = 12, sagtLys = false;
+const SPOK = [];
+function lagSpokelse() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf4f6ff, emissive: 0x8090b0, emissiveIntensity: .7, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const kropp = new THREE.Mesh(new THREE.CylinderGeometry(.3, .58, 1.35, 18, 4, true), mat); kropp.position.y = 1.15; g.add(kropp);
+  const hode = new THREE.Mesh(new THREE.SphereGeometry(.33, 18, 14), mat); hode.position.y = 1.85; g.add(hode);
+  const oye = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 });
+  for (const x of [-.11, .11]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.06, 8, 8), oye); e.position.set(x, 1.92, .29); g.add(e); }
+  const munn = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 8), oye); munn.scale.set(1, 1.4, .5); munn.position.set(0, 1.72, .3); g.add(munn);
+  g.visible = false; g.userData = { mat, oye, fase: 'borte', vent: rnd(4, 14), t: 0, liv: 0, seed: rnd(0, 100) }; scene.add(g); return g;
+}
+function settAntallSpok() {
+  const n = Math.round(CFG.spokelser);
+  while (SPOK.length < n) SPOK.push(lagSpokelse());
+  while (SPOK.length > n) scene.remove(SPOK.pop());
+  SPOK.forEach((g, i) => { g.visible = false; Object.assign(g.userData, { fase: 'borte', vent: 5 + i * rnd(3, 7) }); });
+}
+// Et spøkelse: dukker opp et stykke unna, svever sakte mot deg (gjennom vegger!) og forsvinner igjen
+function spokOppdater(g, dt) {
+  const u = g.userData, p = g.position;
+  if (u.fase === 'borte') {
+    g.visible = false; u.vent -= dt; if (u.vent > 0) return false;
+    u.vent = 1;
+    for (let i = 0; i < 40; i++) {
+      const a = rnd(0, 6.28), d = rnd(8, 14), x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d;
+      if (x < 0 || z < 0 || x > cur.w * C || z > cur.h * C || isWall(cur, toCell(x), toCell(z))) continue;
+      p.set(x, .15, z); Object.assign(u, { fase: 'kommer', t: 0, liv: rnd(12, 20) }); g.visible = true;
+      huuu(); if (Math.random() < .3) setTimeout(() => say('Ok-bot: «Uuuh... jeg hører et spøkelse!»', 2.5), 800);
+      break;
+    }
+    return false;
+  }
+  u.t += dt;
+  let a = 1;
+  if (u.fase === 'kommer') { a = Math.min(1, u.t / 1.5); if (u.t >= 1.5) u.fase = 'jakter'; }
+  else if (u.fase === 'jakter') { if (u.t >= u.liv) { u.fase = 'gaar'; u.t = 0; } }
+  else { a = Math.max(0, 1 - u.t / 1.2); if (a <= 0) { u.fase = 'borte'; u.vent = rnd(4, 12); g.visible = false; return false; } }
+  u.mat.opacity = .55 * a; u.oye.opacity = a;
+  if (CFG.spokelseLys && u.fase !== 'gaar' && iLyset(p)) {   // lommelykta jager spøkelset bort
+    u.fase = 'gaar'; u.t = 0; tone(520, .35, 'sine', .05, .4);
+    if (!sagtLys) { sagtLys = true; say('Spøkelset forsvant i lyset fra lommelykta!', 2.4); }
+    return false;
+  }
+  const dx = player.x - p.x, dz = player.z - p.z, d = Math.hypot(dx, dz) || 1;
+  if (u.fase !== 'gaar') {
+    const sp = CFG.spokelseFart * (u.fase === 'kommer' ? .5 : 1);
+    p.x += (dx / d * sp + Math.sin(t * 1.3 + u.seed) * .6) * dt; p.z += (dz / d * sp + Math.cos(t * 1.1 + u.seed) * .6) * dt;
+  }
+  p.y = .15 + Math.sin(t * 2 + u.seed) * .12; g.rotation.y = Math.atan2(dx, dz);
+  if (u.fase === 'jakter' && d < .8 && player.grace <= 0 && player.y < 1.6) {
+    u.fase = 'gaar'; u.t = 0; huuu();   // de slemme spøkelsene tar et hjerte
+    return skade({ m: g, stun: 0, spokelse: true });
+  }
+  return false;
+}
+const fremover = new THREE.Vector3();
+function iLyset(p) {
+  const c = camera.position, dx = p.x - c.x, dy = p.y + 1.3 - c.y, dz = p.z - c.z, d = Math.hypot(dx, dy, dz);
+  if (d > lykt.distance * .6 || d < .3) return false;
+  fremover.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  return (dx * fremover.x + dy * fremover.y + dz * fremover.z) / d > Math.cos(lykt.angle * .75) && sees(cur, c.x, c.z, p.x, p.z);
+}
+// Spøkelseskongen: et snilt spøkelse med krone i 1. etasje som gir små tips
+const konge = (() => {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: 0xe8fff4, emissive: 0x6fd6a8, emissiveIntensity: .55, transparent: true, opacity: .62, depthWrite: false, side: THREE.DoubleSide });
+  const kropp = new THREE.Mesh(new THREE.CylinderGeometry(.3, .58, 1.35, 18, 4, true), mat); kropp.position.y = 1.15; g.add(kropp);
+  const hode = new THREE.Mesh(new THREE.SphereGeometry(.33, 18, 14), mat); hode.position.y = 1.85; g.add(hode);
+  const svart = new THREE.MeshBasicMaterial({ color: 0x10201a }), hvit = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const x of [-.11, .11]) { const e = new THREE.Mesh(new THREE.SphereGeometry(.07, 10, 10), svart); e.position.set(x, 1.92, .28); g.add(e);
+    const gl = new THREE.Mesh(new THREE.SphereGeometry(.022, 6, 6), hvit); gl.position.set(x + .025, 1.95, .34); g.add(gl); }
+  const smil = new THREE.Mesh(new THREE.TorusGeometry(.09, .018, 6, 14, Math.PI), svart); smil.rotation.z = Math.PI; smil.position.set(0, 1.78, .3); g.add(smil);
+  const gull = new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: .9, roughness: .25, emissive: 0x4a3400 });
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(.2, .22, .12, 16, 1, true), gull); ring.material.side = THREE.DoubleSide; ring.position.y = 2.18; g.add(ring);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, k = new THREE.Mesh(new THREE.ConeGeometry(.05, .14, 6), gull); k.position.set(Math.cos(a) * .19, 2.3, Math.sin(a) * .19); g.add(k); }
+  const stein = new THREE.Mesh(new THREE.OctahedronGeometry(.035), new THREE.MeshBasicMaterial({ color: 0x3cf08a })); stein.position.set(0, 2.2, .22); g.add(stein);
+  g.rotation.z = .0; g.visible = false; g.userData = { mal: new THREE.Vector3(), malT: 0, prat: 5, seed: rnd(0, 100) }; scene.add(g); return g;
+})();
+function kongeReplikk() {
+  const naer = cur.krystaller.some(m => Math.hypot(m.position.x - player.x, m.position.z - player.z) < 7);
+  if (naer && Math.random() < .5) return 'Spøkelseskongen: «Psst... jeg tror det ligger en krystall like i nærheten!»';
+  const r = ['Spøkelseskongen: «Velkommen til huset mitt! Ikke vær redd, jeg er et snilt spøkelse.»',
+    CFG.spokelseLys ? 'Spøkelseskongen: «Spøkelsene i etasjene over er slemme. Lys på dem med lommelykta!»' : 'Spøkelseskongen: «Spøkelsene i etasjene over er slemme. Løp fra dem!»',
+    'Spøkelseskongen: «Den skumle roboten bor i kjelleren. Brrr!»',
+    'Spøkelseskongen: «Krystallene liker å gjemme seg oppå hyller, i potter og bak kasser.»',
+    'Spøkelseskongen: «Kronen min? Den fant jeg på loftet for hundre år siden.»'];
+  return r[Math.floor(Math.random() * r.length)];
+}
+function kongeOppdater(dt, aktiv) {
+  if (!aktiv) { konge.visible = false; return; }
+  const u = konge.userData, p = konge.position;
+  if (!konge.visible || Math.hypot(p.x - player.x, p.z - player.z) > 14) { konge.visible = true; p.set(player.x + 2.5, .25, player.z + 2.5); u.malT = 0; }
+  u.malT -= dt;
+  if (u.malT <= 0) { u.malT = rnd(4, 8);
+    for (let i = 0; i < 20; i++) { const a = rnd(0, 6.28), d = rnd(2.5, 5), x = player.x + Math.cos(a) * d, z = player.z + Math.sin(a) * d;
+      if (!isWall(cur, toCell(x), toCell(z))) { u.mal.set(x, 0, z); break; } } }
+  const dx = u.mal.x - p.x, dz = u.mal.z - p.z, d = Math.hypot(dx, dz);
+  if (d > .1) { const s = Math.min(d, 1.1 * dt); p.x += dx / d * s; p.z += dz / d * s; }
+  p.y = .25 + Math.sin(t * 1.6 + u.seed) * .15;
+  konge.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
+  u.prat -= dt;
+  if (u.prat <= 0 && Math.hypot(p.x - player.x, p.z - player.z) < 4) { u.prat = rnd(14, 22); say(kongeReplikk(), 3.8); }
+}
+function skummelt(dt) {
+  const n = niva(cur.def), oppe = n >= 1;
+  // lyn og torden (svakere lyd i kjelleren)
+  lynT -= dt;
+  if (lynT <= 0) { lynT = rnd(18, 40); lynA = .5; const v = oppe ? .45 : .15; setTimeout(() => torden(v), rnd(600, 1500)); }
+  if (lynA > 0) {
+    lynA -= dt; const paa = oppe && (lynA > .38 || (lynA > .1 && lynA < .2));
+    hemi.intensity = paa ? 1.3 : hemiBase; maane.intensity = paa ? 2.4 : maaneBase;
+  }
+  kongeOppdater(dt, n === 1);
+  if (oppe) { knirkT -= dt; if (knirkT <= 0) { knirkT = rnd(12, 30); knirk(); } }
+  if (n < 2) { for (const g of SPOK) { g.visible = false; if (g.userData.fase !== 'borte') { g.userData.fase = 'borte'; g.userData.vent = rnd(3, 8); } } return false; }
+  for (const g of SPOK) if (spokOppdater(g, dt)) return true;
+  return false;
+}
+
+function robotTikk(r, lv, dt) {   // én robot ett steg; true = den er borte akkurat nå
+  if (r.borte) return true;
+  if (r.dead > 0) { r.dead -= dt; if (r.dead <= 0) gjenoppsta(r, lv); return true; }
+  if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.m.userData.metal.emissive.setHex(r.okbot ? 0x550000 : 0); }
+  if (r.stun > 0) { r.stun -= dt; r.m.rotation.y += Math.sin(t * 40) * .06; } else updateRobot(r, lv, dt);
+  return false;
+}
+function fangAndre(r) {   // verten: roboten tok den andre spilleren
+  if (r.stun > 0 || andre.grace > 0 || andre.y > 1.4) return;
+  if (Math.hypot(r.m.position.x - andre.x, r.m.position.z - andre.z) < (r.boss ? 1.3 : .9)) { nettSend({ t: 'skade', x: r.m.position.x, z: r.m.position.z }); r.stun = 1.6; andre.grace = 2.5; }
+}
+
+// ---------- Hver bildeoppdatering ----------
+function update(dt) {
+  // bevegelse
+  let f = 0, s = 0;
+  if (keys.KeyW || keys.ArrowUp) f++; if (keys.KeyS || keys.ArrowDown) f--; if (keys.KeyD) s++; if (keys.KeyA) s--;
+  if (keys.ArrowLeft) player.yaw += 2.2 * dt; if (keys.ArrowRight) player.yaw -= 2.2 * dt;
+  f += TOUCH.f; s += TOUCH.s;   // styrespaken på berøringsskjerm (glidende, -1..1)
+  // len >= 1: tastene gir samme fart som før, en halvveis styrespak går halvt så fort
+  const sp = (keys.ShiftLeft || keys.ShiftRight || TOUCH.lop) ? CFG.lopefart : CFG.fart, len = Math.max(1, Math.hypot(f, s));
+  const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+  const vx = (-sy * f + cy * s) / len * sp, vz = (-cy * f - sy * s) / len * sp;
+  const hit = kolliderer;
+  if (!hit(player.x + vx * dt, player.z)) player.x += vx * dt;
+  if (!hit(player.x, player.z + vz * dt)) player.z += vz * dt;
+  if (keys.Space && player.onGround) { player.vy = CFG.hopp; player.onGround = false; }
+  player.vy -= 18 * dt; player.y += player.vy * dt;
+  let gr = 0; for (const b of cur.solid) if (iBoks(b, player.x, player.z, RAD) && player.y >= b.max.y - .3) gr = Math.max(gr, b.max.y);
+  if (player.y <= gr) { player.y = gr; player.vy = 0; player.onGround = true; } else player.onGround = false;
+  if ((f || s) && player.onGround) player.bob += dt * sp * 2.2;
+  player.grace = Math.max(0, player.grace - dt);
+
+  // trapper
+  const ch = cellAt(cur, toCell(player.x), toCell(player.z));
+  if (ch !== player.lastCh) {
+    if (ch === 'N' && cur.def.ned) goTo(cur.def.ned, 'O');
+    else if (ch === 'O' && cur.def.opp) goTo(cur.def.opp, 'N');
+    else player.lastCh = ch;
+  }
+
+  dorerOppdater(dt);
+  if (bossOppdater(dt)) return;
+  // krystaller
+  for (let i = cur.krystaller.length - 1; i >= 0; i--) {
+    const m = cur.krystaller[i]; m.rotation.y += dt * 1.5; m.position.y = m.userData.y0 + Math.sin(t * 2 + m.userData.t) * .03;
+  }
+  // bokser på gulvet eller møbler
+  for (let i = cur.bokser.length - 1; i >= 0; i--) {
+    const m = cur.bokser[i]; m.userData.cool = Math.max(0, (m.userData.cool || 0) - dt);
+  }
+  // hva kan plukkes opp nå? (vises som en liten beskjed)
+  naerTing = finnNaerTing();
+  const ptekst = naerTing ? `${TOUCH.på ? 'Trykk ✋' : 'Høyreklikk'}: ${naerTing.tekst}` : '';
+  if (ptekst !== $('plukk').textContent) { $('plukk').textContent = ptekst; $('plukk').classList.toggle('on', !!ptekst); $('tPlukk').classList.toggle('klar', !!ptekst); }
+  // bokser i lufta
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const m = flying[i], u = m.userData, p = m.position, px = p.x, pz = p.z, py = p.y;
+    const bonk = () => { SFX.clank(); if (!u.noise) { u.noise = true; lagLyd(p.x, p.z, u.lv); } };
+    u.v.y -= 18 * dt;
+    const nx = p.x + u.v.x * dt; if (isWall(u.lv, toCell(nx), toCell(p.z))) { u.v.x *= -.4; bonk(); } else p.x = nx;
+    const nz = p.z + u.v.z * dt; if (isWall(u.lv, toCell(p.x), toCell(nz))) { u.v.z *= -.4; bonk(); } else p.z = nz;
+    p.y += u.v.y * dt; if (p.y > H - .1) { p.y = H - .1; u.v.y *= -.3; }
+    let gulv = .12;
+    for (const b of u.lv.solid) if (iBoks(b, p.x, p.z)) {
+      if (py >= b.max.y + .08) gulv = Math.max(gulv, b.max.y + .12);
+      else if (p.y < b.max.y) { p.x = px; p.z = pz; u.v.x *= -.4; u.v.z *= -.4; bonk(); }
+    }
+    if (p.y < gulv) { p.y = gulv; if (Math.abs(u.v.y) > 1.5) bonk(); u.v.y *= -.35; u.v.x *= .6; u.v.z *= .6; }
+    // treffer den roboten?
+    if (!u.traff && !erGjest()) for (const r of u.lv.roboter) {
+      if (r.dead > 0 || r.borte || !r.m.visible || (!iNett() && u.lv !== cur) || (r.boss && BOSS.dor && BOSS.dor.laas)) continue;
+      if (Math.hypot(r.m.position.x - p.x, r.m.position.z - p.z) < (r.boss ? 1 : .65) && p.y < (r.boss ? 2.8 : 2.3)) { u.traff = true; u.v.x *= -.3; u.v.z *= -.3; treff(r, u.lv, u.dmg || 1); break; }
+    }
+    m.rotation.x += dt * 10;
+    if (p.y <= gulv + .01 && Math.hypot(u.v.x, u.v.z) < .3 && Math.abs(u.v.y) < .6) {
+      m.rotation.set(Math.PI / 2, rnd(0, 6), 0); flying.splice(i, 1); const lv = u.lv; m.userData = { cool: 1, dmg: u.dmg || 1, id: u.id }; lv.bokser.push(m);
+    }
+  }
+  // robotbiter etter eksplosjon
+  for (let i = biter.length - 1; i >= 0; i--) {
+    const b = biter[i], u = b.userData; u.liv -= dt; u.v.y -= 18 * dt; b.position.addScaledVector(u.v, dt);
+    if (b.position.y < .06) { b.position.y = .06; u.v.y *= -.3; u.v.x *= .7; u.v.z *= .7; }
+    b.rotation.x += dt * 6; b.rotation.y += dt * 4;
+    if (u.liv <= 0) { b.parent && b.parent.remove(b); biter.splice(i, 1); }
+  }
+
+  // roboter
+  let near = 99, jakt = false;
+  for (const r of cur.roboter) {
+    if (erGjest()) {   // gjesten viser bare robotene verten sender
+      if (r.flash > 0) { r.flash -= dt; if (r.flash <= 0) r.m.userData.metal.emissive.setHex(0); }
+      if (r.borte || !r.m.visible) continue;
+      near = Math.min(near, Math.hypot(r.m.position.x - player.x, r.m.position.z - player.z)); if (r.state === 'jakt') jakt = true;
+      continue;
+    }
+    if (robotTikk(r, cur, dt)) continue;
+    const d = Math.hypot(r.m.position.x - player.x, r.m.position.z - player.z);
+    near = Math.min(near, d); if (r.state === 'jakt') jakt = true;
+    if (!iNett() && !r.okbot && !r.boss && !venn.ond && venn.cd <= 0 && r.stun <= 0 && Math.hypot(r.m.position.x - venn.m.position.x, r.m.position.z - venn.m.position.z) < 1.0) vennTruffet(r);
+    if (iNett() && andre.et === cur.key) fangAndre(r);
+    if (d < (r.boss ? 1.3 : .9) && player.grace <= 0 && r.stun <= 0 && player.y < 1.4) { if (skade(r)) return; }
+  }
+  // verten styrer også robotene i etasjen der den andre spilleren er
+  if (iNett() && !erGjest() && andre.et && andre.et !== cur.key && L[andre.et]) for (const r of L[andre.et].roboter) if (!robotTikk(r, L[andre.et], dt)) fangAndre(r);
+  musJakt = jakt;
+  // gaver under juletreet
+  gaverOppdater(dt);
+  // blinkende julelys
+  juleT -= dt; if (juleT <= 0) { juleT = .45; for (const k of cur.julelys) k.visible = Math.random() < .7; }
+  if (skummelt(dt)) return;
+  beepT -= dt;
+  if (near < 14 && beepT <= 0) { tone(jakt ? 1100 : 760, .05, 'square', .03); beepT = .12 + near * .07; }
+  if (near < 8 && !varslet && !jakt) { varslet = true; say('Ok-bot: «Ikke ok... jeg hører den skumle roboten!»', 2.5); }
+  if (near > 12) varslet = false;
+  $('fare').style.opacity = jakt ? Math.max(.25, 1 - near / 10) : 0;
+
+  if (!venn.ond) {
+    updateVenn(dt); venn.cd -= dt;
+    let dn = 99; for (const r of cur.roboter) if (!r.dead && !r.borte && !r.okbot) dn = Math.min(dn, Math.hypot(r.m.position.x - venn.m.position.x, r.m.position.z - venn.m.position.z));
+    for (const g of SPOK) if (g.visible) dn = Math.min(dn, Math.hypot(g.position.x - venn.m.position.x, g.position.z - venn.m.position.z));
+    const k = dn < 10 ? 1 - dn / 10 : 0, puls = .5 + .5 * Math.sin(t * (5 + k * 16));
+    venn.lys.color.set(0xff8a00); venn.lys.intensity = k * 2.5 * puls;
+    venn.m.userData.eye.color.setRGB(.24 + k * .76, .94 - k * .4, .54 - k * .54);
+    if (venn.flash > 0) venn.flash -= dt; else venn.m.userData.metal.emissive.setRGB(k * puls, k * puls * .4, 0);
+  }
+  seenT -= dt; if (seenT <= 0) { markSeen(); seenT = .2; }
+  if ($('kart').classList.contains('on')) drawMap();
+  if ($('inv').classList.contains('on')) drawInv();
+}
+
+// ---------- Meny, seier og tap ----------
+const ov = $('ov'), ovInner = $('ovInner');
+function closePanels() { $('kart').classList.remove('on'); $('inv').classList.remove('on'); }
+function showOv(html) { ovInner.innerHTML = html; ov.classList.remove('skjult'); document.body.classList.remove('spiller', 'seier'); $('seier').classList.remove('on'); closePanels();
+  try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  const b = ovInner.querySelector('button'); if (b) { b.onclick = startClick; b.focus(); }
+  // Sammen på nett: verten bestemmer når et nytt spill starter, for begge
+  const slutt = state === 'vunnet' || state === 'tapt';
+  if (b && slutt && NETT.rolle === 'gjest' && tilkoblet()) { b.disabled = true; b.textContent = 'Venter på at verten starter på nytt …'; }
+  if (b && NETT.rolle === 'vert' && tilkoblet() && NETT.spiller && (slutt || state === 'pause')) {
+    b.insertAdjacentHTML('afterend', '<button class="liten" data-a="meny" style="display:block;margin:10px auto 0">Tilbake til menyen (for begge)</button>');
+    if (slutt) b.textContent = 'Nytt spill for begge';
+    else b.insertAdjacentHTML('afterend', '<button class="stor" data-a="nytt" style="margin-left:10px">Nytt spill for begge</button>');
+  }
+  if (b && !tilkoblet() && (slutt || state === 'pause'))
+    b.insertAdjacentHTML('afterend', '<button class="liten" data-a="meny" style="display:block;margin:10px auto 0">Tilbake til menyen</button>');
+  for (const k of ovInner.querySelectorAll('button[data-a]')) k.onclick = k.dataset.a === 'meny' ? tilMeny : () => { state = 'meny'; startClick(); };
+  oppdaterStartKnapp(); }
+function tilMeny() { if (NETT.rolle === 'vert' && iNett()) nettSend({ t: 'meny' }); visMeny(); }
+function tid() { const s = Math.round((performance.now() - startTid) / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+const utTekst = () => slattUt ? ` Du slo ut roboten ${slattUt} ${slattUt === 1 ? 'gang' : 'ganger'}.` : '';
+function sjekkSlutt() {   // alle krystallene er funnet
+  if (inv.krystaller + (iNett() ? andre.k : 0) < target) return false;
+  if (iNett() && NETT.modus === 'konkurranse') konkurranseSlutt();
+  else if (BOSS.på) {   // sluttkampen: først kisten, så bossen, så ut
+    if (!BOSS.varslet && !BOSS.kisteBrukt) { BOSS.varslet = true; SFX.seg();
+      say(`Ok-bot: «OK! OK! ${iNett() ? 'Dere' : 'Du'} har alle krystallene! Nå må vi finne den gjemte kisten og legge dem i den. Den gløder grønt.»`, 5.5, true); hud(); }
+  } else vinn();
+  return true;
+}
+function konkurranseSlutt() {
+  state = 'vunnet'; SFX.seg();
+  const m = inv.krystaller, a = andre.k;
+  showOv(`<h1${m < a ? ' class="rod"' : ''}>${m > a ? 'Du vant!' : m < a ? andre.navn + ' vant!' : 'Uavgjort!'}</h1><p>Du fant ${m} og ${andre.navn} fant ${a} av ${target} krystaller på ${tid()}.</p><button class="stor">Spill igjen</button>`);
+}
+function vinn() {   // ut av huset og inn i seiersverdenen; Esc viser teksten og «Spill igjen»
+  SFX.seg(); const t2 = tid(); let h1, txt;
+  if (BOSS.på) { h1 = iNett() ? 'Dere kom dere ut!' : 'Du kom deg ut!';
+    txt = iNett() ? `Dere fant alle ${target} krystallene, knuste bossen og rømte fra det glemte huset på ${t2}. Du fant ${inv.krystaller} og ${andre.navn} fant ${andre.k}.` : `Du fant alle ${target} krystallene, knuste bossen og rømte fra det glemte huset på ${t2}.${utTekst()}`; }
+  else if (iNett()) { h1 = 'Dere vant!'; txt = `Dere fant alle ${target} krystallene sammen på ${t2}. Du fant ${inv.krystaller} og ${andre.navn} fant ${andre.k}.`; }
+  else { h1 = 'Du vant!'; txt = `Du fant alle ${target} krystallene på ${t2}.${utTekst()}`; }
+  gaUt(h1, txt, `<h1>${h1}</h1><p>${txt} Ok-bot sier: «OK! OK! OK!»</p><button class="stor">Spill igjen</button>`);
+}
+function tapt() { state = 'tapt'; SFX.tatt(); $('fare').style.opacity = 1;
+  showOv(`<h1 class="rod">Tatt!</h1><p>Du har ingen hjerter igjen. Du hadde funnet ${inv.krystaller} av ${target} krystaller.${utTekst()}</p><button class="stor">Prøv igjen</button>`); }
+function pause() {
+  if (state === 'seier') { state = 'vunnet'; $('seier').classList.remove('on'); document.body.classList.remove('seier'); showOv(UTE.html); return; }
+  if (state !== 'spill') return; state = 'pause';
+  showOv(`<h1>Pause</h1><p>Ok-bot venter på deg.</p><button class="stor">Fortsett</button>`); }
+function lock() { if (!MUS.laas || TOUCH.på) return; try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+function startClick() {
+  audio(); startMusikk();
+  const ny = state !== 'pause';
+  if (ny) {
+    if (NETT.rolle === 'vert' && tilkoblet()) {   // start for begge
+      NETT.spiller = true; NETT.modus = $('nettModus').value;
+      const fro = Math.floor(Math.random() * 1e9); reset(fro);
+      nettSend({ t: 'start', etasjer: ETASJER, cfg: CFG, fro, modus: NETT.modus });
+    } else if (NETT.rolle === 'gjest' && tilkoblet()) return;   // gjesten venter på verten
+    else { NETT.spiller = false; reset(); }
+  }
+  gaInn(ny);
+}
+function gaInn(ny) {
+  if (TOUCH.på) fullskjerm();
+  state = 'spill'; hud(); ov.classList.add('skjult'); document.body.classList.add('spiller');
+  document.body.classList.toggle('ulast', document.pointerLockElement !== canvas); lock();
+  if (ny) say('Ok-bot: «Hei! Jeg er Ok-bot. Hjelp meg å finne de grønne krystallene!»', 4);
+}
+$('startBtn').onclick = startClick;
+
+// =====================================================================
+//  KARTGENERATOR – lager nye hus med rom, dører og møbler
+// =====================================================================
+function lagEtasje(W, Hh, mork, tre) {
+  const g = Array.from({ length: Hh }, () => Array(W).fill('#')), rom = [], dorer = new Set();
+  const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pk = a => a[Math.floor(R() * a.length)];
+  function split(x0, z0, x1, z1, dybde) {
+    const iw = x1 - x0 - 1, ih = z1 - z0 - 1, kanV = iw >= 7, kanH = ih >= 7;
+    const stopp = (iw <= 6 && ih <= 6) || (dybde > 1 && iw * ih <= 42 && R() < .45);
+    if ((kanV || kanH) && !stopp) {
+      if (kanV && (!kanH || iw > ih || (iw === ih && R() < .5))) {
+        const sx = ri(x0 + 4, x1 - 4); split(x0, z0, sx, z1, dybde + 1); split(sx, z0, x1, z1, dybde + 1);
+        const kand = []; for (let z = z0 + 1; z < z1; z++) if (g[z][sx - 1] === '.' && g[z][sx + 1] === '.') kand.push(z);
+        const z = kand.length ? pk(kand) : ri(z0 + 1, z1 - 1); g[z][sx - 1] = g[z][sx + 1] = g[z][sx] = '.'; dorer.add(z * W + sx);
+      } else {
+        const sz = ri(z0 + 4, z1 - 4); split(x0, z0, x1, sz, dybde + 1); split(x0, sz, x1, z1, dybde + 1);
+        const kand = []; for (let x = x0 + 1; x < x1; x++) if (g[sz - 1][x] === '.' && g[sz + 1][x] === '.') kand.push(x);
+        const x = kand.length ? pk(kand) : ri(x0 + 1, x1 - 1); g[sz - 1][x] = g[sz + 1][x] = g[sz][x] = '.'; dorer.add(sz * W + x);
+      }
+      return;
+    }
+    for (let z = z0 + 1; z < z1; z++) for (let x = x0 + 1; x < x1; x++) g[z][x] = '.';
+    rom.push({ x0: x0 + 1, z0: z0 + 1, x1: x1 - 1, z1: z1 - 1 });
+  }
+  split(0, 0, W - 1, Hh - 1, 0);
+  const gaa = ch => ch !== '#' && !(MOB.includes(ch.toUpperCase()) && !(mork && ch === 'L'));
+  function avstand(fra) {
+    const d = new Map([[fra[1] * W + fra[0], 0]]), q = [fra[1] * W + fra[0]];
+    for (let qi = 0; qi < q.length; qi++) { const i = q[qi], x = i % W, z = Math.floor(i / W);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz, k = nz * W + nx;
+        if (nx >= 0 && nz >= 0 && nx < W && nz < Hh && !d.has(k) && gaa(g[nz][nx])) { d.set(k, d.get(i) + 1); q.push(k); } } }
+    return d;
+  }
+  function sammen() {
+    let start = null, n = 0;
+    for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) if (gaa(g[z][x])) { n++; if (!start) start = [x, z]; }
+    return !start || avstand(start).size === n;
+  }
+  const vedDor = (x, z) => [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].some(([dx, dz]) => dorer.has((z + dz) * W + x + dx));
+  function sett(x, z, ch) { if (g[z][x] !== '.' || vedDor(x, z)) return false; g[z][x] = ch; if (!sammen()) { g[z][x] = '.'; return false; } return true; }
+  if (tre) {   // juletre i det største rommet
+    const store = rom.slice().sort((a, b) => (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0));
+    ute: for (const r of store) { const cx = Math.floor((r.x0 + r.x1) / 2), cz = Math.floor((r.z0 + r.z1) / 2);
+      if (r.x1 - r.x0 < 2 || r.z1 - r.z0 < 2) continue;
+      for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [-1, 0], [0, -1]]) if (sett(cx + dx, cz + dz, 'J')) break ute; }
+  }
+  for (const r of rom) {
+    const type = mork ? 'lager' : pk(tre ? ['stue', 'stue', 'soverom', 'kjokken', 'bod'] : ['soverom', 'soverom', 'soverom', 'stue', 'bod']);
+    const liste = { stue: 'UUHPLP', soverom: 'YYHPL', kjokken: 'HHPP', bod: 'HXXP', lager: 'XXXHX' }[type];
+    const bw = r.x1 - r.x0 + 1, bh = r.z1 - r.z0 + 1;
+    if ((type === 'stue' || type === 'kjokken') && bw >= 5 && bh >= 5) sett(Math.floor((r.x0 + r.x1) / 2), Math.floor((r.z0 + r.z1) / 2), 'T');
+    const per = [];
+    for (let z = r.z0; z <= r.z1; z++) for (let x = r.x0; x <= r.x1; x++) if (x === r.x0 || x === r.x1 || z === r.z0 || z === r.z1) per.push([x, z]);
+    per.sort(() => R() - .5);
+    let n = Math.max(1, Math.round(per.length / 3.5));
+    for (const [x, z] of per) { if (n <= 0) break; if (sett(x, z, pk(liste))) n--; }
+    if (mork && R() < .7) { const cx = Math.floor((r.x0 + r.x1) / 2), cz = Math.floor((r.z0 + r.z1) / 2); if (g[cz][cx] === '.') g[cz][cx] = 'L'; }
+  }
+  for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) if ('THYUPX'.includes(g[z][x]) && R() < .7) g[z][x] = g[z][x].toLowerCase();
+  const frie = () => { const out = []; for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) if (g[z][x] === '.' && !vedDor(x, z)) out.push([x, z]); return out; };
+  function plass(ch, fra, minAvst) {
+    let f = frie();
+    if (fra) { const d = avstand(fra), langt = f.filter(([x, z]) => (d.get(z * W + x) || 0) >= minAvst); if (langt.length) f = langt; }
+    if (!f.length) return null; const c = pk(f); g[c[1]][c[0]] = ch; return c;
+  }
+  // en trapp står helst inntil en vegg, med fri plass foran
+  function trappPlass(ch, fra, minAvst) {
+    let f = frie().filter(([x, z]) => DIRS.some(([dx, dz]) => g[z + dz] && g[z + dz][x + dx] === '#' && g[z - dz] && g[z - dz][x - dx] === '.'));
+    if (!f.length) f = frie();
+    if (fra) { const d = avstand(fra), langt = f.filter(([x, z]) => (d.get(z * W + x) || 0) >= minAvst); if (langt.length) f = langt; }
+    if (!f.length) return null; const c = pk(f); g[c[1]][c[0]] = ch; return c;
+  }
+  for (let i = 0; i < 3; i++) plass('K');
+  return { plass, trappPlass, rader: () => g.map(r => r.join('')) };
+}
+function genererKart() {
+  const W = Math.max(14, Math.min(40, Math.round(CFG.kartStorrelse))), Hh = Math.max(10, Math.round(W * .62));
+  const antE = Math.max(1, Math.min(4, Math.round(CFG.etasjer)));
+  const kj = lagEtasje(W, Hh, true, false), et = [];
+  for (let i = 1; i <= antE; i++) et.push(lagEtasje(W, Hh, false, i === 1));
+  const hus = et[0], S = hus.plass('S');
+  const O = kj.trappPlass('O');
+  for (let i = 0; i < antE; i++) {   // hver etasje har trapp ned, og trapp opp om den ikke er øverst
+    const ned = et[i].trappPlass('N', i === 0 ? S : null, Math.round(W * .6));
+    if (i < antE - 1) et[i].trappPlass('O', ned, Math.round(W * .7));
+  }
+  const ant = Math.round(CFG.antallRoboter);
+  for (let i = 0; i < ant; i++) { if (ant >= 3 && i === ant - 1) hus.plass('R', S, 10); else kj.plass('R', O, 8); }
+  for (let i = 0; i < 5; i++) hus.plass('B');
+  for (let i = 0; i < 7; i++) kj.plass('B');
+  for (let e = 1; e < antE; e++) for (let i = 0; i < 4; i++) et[e].plass('B');
+  const p = a => a[Math.floor(Math.random() * a.length)];
+  let navn = `${p(['Det knirkete', 'Det mørke', 'Det gamle', 'Det rare', 'Det støvete', 'Det hemmelige', 'Det skumle', 'Det knirkende'])} ${p(['huset', 'herskapshuset', 'hotellet', 'museet', 'slottet', 'verkstedet', 'tårnet', 'biblioteket'])}`;
+  let nr = 2; const base = navn; while (kartListe.some(k => k.navn === navn)) navn = `${base} ${nr++}`;
+  const nokkel = i => i === 1 ? 'huset' : 'etasje' + i, etasjer = { kjeller: { navn: 'Kjelleren', mork: true, niva: 0, opp: 'huset', kart: kj.rader() } };
+  et.forEach((e, k) => { const i = k + 1;
+    etasjer[nokkel(i)] = { navn: i + '. etasje', mork: false, niva: i, ned: i === 1 ? 'kjeller' : nokkel(i - 1), opp: i < antE ? nokkel(i + 1) : undefined, kart: e.rader() }; });
+  return { id: Date.now().toString(36), navn, etasjer };
+}
+
+// ---------- Kartvalg (lagres i nettleseren) ----------
+const STD = { id: 'std', navn: 'Det glemte huset', etasjer: STD_ETASJER };
+let kartListe = []; try { kartListe = JSON.parse(localStorage.getItem('okbot-kart') || '[]').filter(k => k && k.etasjer); } catch (e) {}
+let valgtId = 'std'; try { valgtId = localStorage.getItem('okbot-valgt') || 'std'; } catch (e) {}
+const lagreKart = () => { try { localStorage.setItem('okbot-kart', JSON.stringify(kartListe)); localStorage.setItem('okbot-valgt', valgtId); } catch (e) {} };
+const alleKart = () => [STD, ...kartListe];
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function fyllKartSel() {
+  $('kartSel').innerHTML = alleKart().map(k => `<option value="${esc(k.id)}">${esc(k.navn)}</option>`).join('');
+  $('kartSel').value = valgtId; $('slettKart').disabled = valgtId === 'std';
+}
+function tegnForh() {
+  const c = $('forh'), keys = Object.keys(ETASJER), S = 6, gap = 14;
+  const ws = keys.map(k => Math.max(...ETASJER[k].kart.map(r => r.length))), hs = keys.map(k => ETASJER[k].kart.length);
+  c.width = ws.reduce((a, b) => a + b, 0) * S + gap * (keys.length - 1); c.height = Math.max(...hs) * S + 18;
+  const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); let ox = 0;
+  keys.forEach((k, i) => {
+    const e = ETASJER[k]; g.fillStyle = '#a3b8b0'; g.font = 'bold 12px Nunito, sans-serif'; g.fillText(e.navn, ox, 12);
+    e.kart.forEach((row, z) => [...row].forEach((ch, x) => {
+      g.fillStyle = ch === '#' ? (e.mork ? '#46545a' : '#8a7458') : 'SNO'.includes(ch) ? '#f5c542' : ch === 'R' ? '#ff3b3b'
+        : ch === 'B' ? '#c23b2b' : ch === 'J' ? '#2e9e4a' : MOB.includes(ch.toUpperCase()) && !(e.mork && ch === 'L') ? '#5a4630' : (e.mork ? '#182022' : '#2a3436');
+      g.fillRect(ox + x * S, 18 + z * S, S, S);
+    }));
+    ox += ws[i] * S + gap;
+  });
+}
+function velgKart(id, nyttSpill = true) {
+  const k = alleKart().find(k => k.id === id) || STD;
+  valgtId = k.id; ETASJER = k.etasjer; lagreKart(); fyllKartSel(); tegnForh();
+  if (nyttSpill) { reset(); brukFarger(); if (state !== 'meny') visMeny(); }
+}
+$('kartSel').onchange = e => velgKart(e.target.value);
+$('nyttKart').onclick = () => { const k = genererKart(); kartListe.unshift(k); kartListe = kartListe.slice(0, 15); velgKart(k.id); };
+$('slettKart').onclick = () => { if (valgtId === 'std') return; kartListe = kartListe.filter(k => k.id !== valgtId); velgKart('std'); };
+
+// ---------- Innstillinger (lagres i nettleseren) ----------
+const STANDARD = Object.assign({}, CFG), EKSTRA = ['kartStorrelse', 'spokelseLys', 'bossKamp'];
+const INNST = [
+  ['fart', 'Gå-fart', 2, 8, .5], ['lopefart', 'Løpefart', 4, 12, .5], ['hopp', 'Hopphøyde', 4, 9, .5],
+  ['krystallerForAVinne', 'Krystaller for å vinne', 2, 20, 1],
+  ['robotJaktFart', 'Robotens fart', 1.5, 6, .1], ['robotSerLangt', 'Hvor langt roboten ser', 4, 20, 1],
+  ['robotStartLiv', 'Robotliv første gang', 1, 8, 1], ['robotRunder', 'Ganger roboten må slås ut', 1, 5, 1],
+  ['robotBorte', 'Sekunder før roboten kommer tilbake', 1, 10, 1],
+  ['antallRoboter', 'Antall roboter (nye kart)', 1, 4, 1], ['etasjer', 'Etasjer over kjelleren (nye kart)', 1, 4, 1],
+  ['hjerter', 'Hjerter (liv)', 1, 7, 1], ['gaver', 'Gaver under juletreet', 0, 8, 1], ['gaveTid', 'Sekunder til en ny gave (0 = aldri)', 0, 600, 10], ['laasteDorer', 'Låste dører per etasje', 0, 3, 1],
+  ['spokelser', 'Slemme spøkelser per øvre etasje', 0, 6, 1], ['spokelseFart', 'Spøkelsenes fart', .5, 3, .1], ['bossLiv', 'Bossens liv (sluttkampen)', 4, 30, 1], ['musikk', 'Musikk (0 = av)', 0, 10, 1]
+];
+try { const v = JSON.parse(localStorage.getItem('okbot-innst') || '{}'); for (const k of [...INNST.map(x => x[0]), ...EKSTRA]) if (typeof v[k] === typeof STANDARD[k]) CFG[k] = v[k]; } catch (e) {}
+const lagreInnst = () => { try { const v = {}; for (const k of [...INNST.map(x => x[0]), ...EKSTRA]) v[k] = CFG[k]; localStorage.setItem('okbot-innst', JSON.stringify(v)); } catch (e) {} };
+const vis = (v, st) => st < 1 ? (+v).toFixed(1) : String(v);
+function settKartStr() { const v = [14, 20, 26, 34].reduce((a, b) => Math.abs(b - CFG.kartStorrelse) < Math.abs(a - CFG.kartStorrelse) ? b : a); $('kartStr').value = String(v); }
+$('kartStr').onchange = e => { CFG.kartStorrelse = +e.target.value; lagreInnst(); };
+function lagInnst() { settKartStr(); $('spokLys').checked = !!CFG.spokelseLys; $('bossP').checked = !!CFG.bossKamp;
+  $('innstL').innerHTML = INNST.map(([k, navn, min, max, st]) => `<div class="irad"><label for="i_${k}">${navn}</label>
+    <input type="range" id="i_${k}" min="${min}" max="${max}" step="${st}" value="${CFG[k]}"><output id="o_${k}">${vis(CFG[k], st)}</output></div>`).join('');
+}
+$('innstL').oninput = e => {
+  const id = e.target.id; if (!id.startsWith('i_')) return;
+  const k = id.slice(2), st = INNST.find(x => x[0] === k)[4];
+  CFG[k] = +e.target.value; $('o_' + k).textContent = vis(CFG[k], st); lagreInnst(); oppdaterRegel();
+};
+$('nullstill').onclick = () => { for (const k of [...INNST.map(x => x[0]), ...EKSTRA]) CFG[k] = STANDARD[k]; lagInnst(); lagreInnst(); oppdaterRegel(); };
+$('spokLys').onchange = e => { CFG.spokelseLys = e.target.checked; lagreInnst(); };
+$('bossP').onchange = e => { CFG.bossKamp = e.target.checked; lagreInnst(); oppdaterRegel(); };
+// Slett alt: kart, innstillinger, farger, mus og grafikk (to klikk for sikkerhets skyld)
+let slettKlar = 0;
+const SLETT_TEKST = 'Slett alt (kart og innstillinger)';
+$('slettAlt').onclick = () => {
+  if (Date.now() - slettKlar > 4000) {
+    slettKlar = Date.now(); $('slettAlt').textContent = 'Er du sikker? Klikk igjen';
+    setTimeout(() => { if (slettKlar && Date.now() - slettKlar >= 4000) $('slettAlt').textContent = SLETT_TEKST; }, 4100); return;
+  }
+  slettKlar = 0;
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('okbot-')) localStorage.removeItem(k); } catch (e) {}
+  Object.assign(CFG, STANDARD); Object.assign(MUS, { sens: 1, invY: false, laas: true }); Object.assign(GRAFIKK, { niva: 'middels', fps: false });
+  VALG.venn = '#e8eef5'; VALG.fiende = '#3b3f45'; kartListe = [];
+  lagInnst();
+  $('sens').value = 1; $('sensV').textContent = '1.0'; $('invY').checked = false; $('laasMus').checked = true; laasHint();
+  $('graf').value = 'middels'; $('fpsP').checked = false; brukGrafikk(); oppdaterRegel();
+  velgKart('std'); brukFarger();
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('okbot-')) localStorage.removeItem(k); } catch (e) {}
+  $('slettAlt').textContent = 'Alt er slettet'; setTimeout(() => { $('slettAlt').textContent = SLETT_TEKST; }, 2500);
+};
+function oppdaterRegel() {
+  const el = $('regel'); if (!el) return;
+  el.textContent = `Krystallene er små og havner på nye gjemmesteder hver gang. Roboten tåler ${livListe().join(', så ')} treff. Når den er knust for godt, slipper den den siste krystallen.` +
+    (CFG.bossKamp ? ` Så må krystallene i den gjemte kisten. Den gir nøkkelen til bossen i kjelleren, og bossen har nøkkelen ut av huset.` : '');
+}
+const menyHtml = ovInner.innerHTML;
+function visMeny() { state = 'meny'; showOv(menyHtml); oppdaterRegel(); oppdaterStartKnapp(); }
+lagInnst(); oppdaterRegel();
+velgKart(valgtId, false);
+
+// ---------- Tastatur og mus ----------
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && state === 'spill') e.preventDefault();
+  if (state === 'seier' && !e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) { pause(); return; }
+  if (state !== 'spill' || e.repeat) return;
+  if (e.code === 'KeyQ') kast();
+  if (e.code === 'KeyF') plukkOpp();
+  if (e.code === 'Digit1') velgBoks(1); if (e.code === 'Digit2') velgBoks(2); if (e.code === 'Digit3') velgBoks(3);
+  if (e.code === 'KeyE') { $('kart').classList.remove('on'); $('inv').classList.toggle('on'); drawInv(); }
+  if (e.code === 'KeyR') { $('inv').classList.remove('on'); $('kart').classList.toggle('on'); drawMap(); }
+  if (e.code === 'Escape' || e.code === 'KeyP') pause();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// Musinnstillinger (huskes i nettleseren)
+const MUS = { sens: 1, invY: false, laas: true };
+try { Object.assign(MUS, JSON.parse(localStorage.getItem('okbot-mus') || '{}')); } catch (e) {}
+const lagreMus = () => { try { localStorage.setItem('okbot-mus', JSON.stringify(MUS)); } catch (e) {} };
+$('sens').value = MUS.sens; $('sensV').textContent = (+MUS.sens).toFixed(1); $('invY').checked = MUS.invY; $('laasMus').checked = MUS.laas;
+function laasHint() { $('laas').textContent = MUS.laas ? 'Klikk i spillet for å låse musa, eller hold inne knappen og dra' : 'Dra med musa for å se deg rundt, klikk for å kaste'; }
+laasHint();
+$('sens').oninput = e => { MUS.sens = +e.target.value; $('sensV').textContent = MUS.sens.toFixed(1); lagreMus(); };
+$('invY').onchange = e => { MUS.invY = e.target.checked; lagreMus(); };
+$('laasMus').onchange = e => { MUS.laas = e.target.checked; lagreMus(); laasHint();
+  if (!MUS.laas) { try { document.exitPointerLock && document.exitPointerLock(); } catch (er) {} } };
+
+// =====================================================================
+//  MULTIPLAYER på to datamaskiner (PeerJS). Verten styrer robotene,
+//  gjesten sender hvor den er og ser det verten sender tilbake.
+// =====================================================================
+function oppdaterStartKnapp() {
+  const b = $('startBtn'); if (!b) return;
+  const venter = NETT.rolle === 'gjest' && tilkoblet();
+  b.disabled = venter;
+  b.textContent = venter ? 'Venter på at verten starter …' : NETT.rolle === 'vert' && tilkoblet() ? 'Start spillet for begge' : 'Start spillet';
+}
+const KODE_TEGN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const lagKode = () => Array.from({ length: 5 }, () => KODE_TEGN[Math.floor(Math.random() * KODE_TEGN.length)]).join('');
+const nettStatus = txt => { $('nettStatus').textContent = txt; };
+function nettStopp() {
+  try { NETT.conn && NETT.conn.close(); } catch (e) {} try { NETT.peer && NETT.peer.destroy(); } catch (e) {}
+  Object.assign(NETT, { peer: null, conn: null, rolle: null, spiller: false }); andre.m.visible = false; oppdaterStartKnapp();
+}
+function kobleOpp(conn) {
+  NETT.conn = conn;
+  conn.on('open', () => {
+    andre.navn = NETT.rolle === 'vert' ? 'Spiller 2' : 'Spiller 1'; settAvatarNavn();
+    nettStatus(NETT.rolle === 'vert' ? 'Spiller 2 er med! Trykk «Start spillet for begge» når dere er klare.' : 'Koblet til! Venter på at verten starter spillet …');
+    oppdaterStartKnapp();
+  });
+  conn.on('data', motta);
+  conn.on('close', () => {
+    if (NETT.conn !== conn) return;   // en gammel forbindelse som er byttet ut
+    const iSpill = NETT.spiller; NETT.spiller = false; NETT.conn = null; andre.m.visible = false;
+    nettStatus('Forbindelsen ble brutt.'); oppdaterStartKnapp();
+    const vb = ovInner.querySelector('button.stor'); if (vb && vb.disabled && vb.id !== 'startBtn') { vb.disabled = false; vb.textContent = 'Spill igjen alene'; }
+    if (iSpill) { say('Forbindelsen til den andre spilleren ble brutt. Du spiller videre alene.', 4); hud(); }
+  });
+  conn.on('error', () => {});
+}
+function harPeer() { if (window.Peer) return true; nettStatus('Klarte ikke å laste nettverksdelen. Er maskinen koblet til internett?'); return false; }
+$('nettVert').onclick = () => {
+  if (!harPeer()) return;
+  nettStopp(); NETT.rolle = 'vert'; nettStatus('Lager spill …');
+  const lag = () => {
+    const kode = lagKode(); NETT.peer = new Peer('okbot-' + kode, { debug: 0 });
+    NETT.peer.on('open', () => nettStatus(`Koden er ${kode}. Den andre skriver den inn og trykker «Bli med».`));
+    NETT.peer.on('connection', c => {   // en ny gjest (eller den samme som lastet siden på nytt) tar over plassen
+      const gammel = NETT.conn; NETT.spiller = false; kobleOpp(c);
+      if (gammel) try { gammel.close(); } catch (e) {}
+      if (state !== 'meny') visMeny();
+    });
+    NETT.peer.on('error', e => { if (e.type === 'unavailable-id') { NETT.peer.destroy(); lag(); } else nettStatus('Nettverksfeil (' + e.type + '). Spill fra den nedlastede filen med internett.'); });
+  };
+  lag();
+};
+$('nettBli').onclick = () => {
+  if (!harPeer()) return;
+  const kode = $('nettKode').value.trim().toUpperCase();
+  if (kode.length < 5) { nettStatus('Skriv inn koden på 5 tegn fra den andre spilleren.'); return; }
+  audio(); nettStopp(); NETT.rolle = 'gjest'; nettStatus('Kobler til …');
+  NETT.peer = new Peer({ debug: 0 });
+  NETT.peer.on('open', () => kobleOpp(NETT.peer.connect('okbot-' + kode, { reliable: true, serialization: 'json' })));
+  NETT.peer.on('error', e => nettStatus(e.type === 'peer-unavailable' ? 'Fant ikke spillet. Sjekk koden.' : 'Nettverksfeil (' + e.type + ').'));
+};
+$('nettKode').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('nettBli').click(); });
+$('nettModus').onchange = e => { NETT.modus = e.target.value; };
+const finnId = (liste, id) => liste.find(o => o.userData.id === id);
+function fjern(lv, liste, id) { const o = finnId(liste, id); if (o) { lv.group.remove(o); liste.splice(liste.indexOf(o), 1); } return o; }
+function motta(d) {
+  if (!d || !d.t) return;
+  if (d.t === 'start' && NETT.rolle === 'gjest') {
+    ETASJER = d.etasjer; Object.assign(CFG, d.cfg); NETT.modus = d.modus; NETT.spiller = true;
+    reset(d.fro); tegnForh();
+    audio(); startMusikk(); gaInn(true);   // verten starter spillet for begge
+    say(d.modus === 'konkurranse' ? 'Konkurranse: hvem finner flest krystaller?' : 'Samarbeid: finn krystallene sammen!', 3);
+    return;
+  }
+  if (d.t === 'meny' && NETT.rolle === 'gjest') { visMeny(); nettStatus('Verten er i menyen. Venter på at verten starter et nytt spill …'); return; }
+  if (!NETT.spiller || !L) return;
+  if (d.t === 'pos') {
+    const ny = andre.et !== d.et || andre.hj !== d.hj;
+    Object.assign(andre, { x: d.x, z: d.z, y: d.y, yaw: d.yaw, et: d.et, hj: d.hj });
+    if (ny && cur) hud();
+  } else if (d.t === 'verden' && erGjest()) {
+    for (const k in d.r) { const lv = L[k]; if (!lv) continue;
+      d.r[k].forEach((v, i) => { const r = lv.roboter[i]; if (!r) return;
+        if (r.tx == null) { r.m.position.x = v[0]; r.m.position.z = v[1]; }
+        r.tx = v[0]; r.tz = v[1]; r.try = v[2];
+        const vis = !!v[3]; if (r.m.visible && !vis && lv === cur) { eksplosjon(lv, r); SFX.boom(); } r.m.visible = vis;
+        if (r.liv !== v[4] || r.max !== v[5]) { if (v[4] < r.liv && vis) { r.flash = .15; r.m.userData.metal.emissive.setHex(0xffffff); if (lv === cur) SFX.treff(); } r.liv = v[4]; r.max = v[5]; drawHp(r); }
+        r.state = v[6] ? 'jakt' : 'vandre'; r.borte = !!v[7]; }); }
+  } else if (d.t === 'kast') {
+    const lv = L[d.et]; if (!lv) return;
+    const m = new THREE.Mesh(canGeo, CANMAT[d.dmg] || CANMAT[1]); m.position.fromArray(d.p); m.castShadow = true;
+    m.userData = { v: new THREE.Vector3().fromArray(d.v), noise: false, traff: false, lv, dmg: d.dmg, id: d.id }; lv.group.add(m); flying.push(m);
+  } else if (d.t === 'plukk') {
+    const lv = L[d.et]; if (!lv) return;
+    if (d.type === 'krystall') {
+      fjern(lv, lv.krystaller, d.id); andre.k++; hud();
+      say(`${andre.navn} fant en krystall!`, 2); if (state === 'spill' || state === 'pause') sjekkSlutt();
+    } else if (d.type === 'boks') { fjern(lv, lv.bokser, d.id); const f = finnId(flying, d.id); if (f) { lv.group.remove(f); flying.splice(flying.indexOf(f), 1); } }
+    else if (d.type === 'gave') fjern(lv, lv.gaver, d.id);
+    else if (d.type === 'nokkel') { fjern(lv, lv.nokler, d.id); say(`${andre.navn} fant en nøkkel.`, 2); }
+    else if (d.type === 'kiste') brukKiste(false);
+    else if (d.type === 'utnokkel') taUtNokkel(false);
+  } else if (d.t === 'skade' && (state === 'spill' || state === 'pause')) skade({ m: { position: { x: d.x, z: d.z } } });
+  else if (d.t === 'gave') { const lv = L[d.et]; if (lv && !finnId(lv.gaver, d.id)) { lagGave(lv, d.x, d.z, d.sz, d.f, d.rot, d.id); gaveBeskjed(lv); } }
+  else if (d.t === 'ut') { if (state === 'spill' || state === 'pause') vinn(); }
+  else if (d.t === 'dropp' && d.hva === 'ut') { const lv = L[d.et]; if (lv) lagUtNokkel(lv, d.x, d.z); }
+  else if (d.t === 'dropp') { const lv = L[d.et]; if (lv && !finnId(lv.krystaller, 'dropp')) { const m = lagKrystall(lv, d.x, d.y, d.z, 'dropp'); m.scale.multiplyScalar(1.7); m.material.emissiveIntensity = 1.6; } }
+  else if (d.t === 'msg') say(d.s, d.d);
+  else if (d.t === 'laasOpp') { const lv = L[d.et], dr = lv && lv.dorer.find(q => q.id === d.id); if (dr) dorLaasOpp(lv, dr, false); }
+}
+// Den andre spilleren: en enkel figur med lommelykt og navneskilt
+function lagAvatar() {
+  const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0xff9a3c, roughness: .6 });
+  const kropp = new THREE.Mesh(new THREE.CylinderGeometry(.26, .32, 1.15, 14), mat); kropp.position.y = .75; g.add(kropp);
+  const hode = new THREE.Mesh(new THREE.SphereGeometry(.21, 14, 12), mat); hode.position.y = 1.55; g.add(hode);
+  const lue = new THREE.Mesh(new THREE.ConeGeometry(.22, .3, 12), new THREE.MeshStandardMaterial({ color: 0x2a3440 })); lue.position.y = 1.8; g.add(lue);
+  const stråle = new THREE.Mesh(new THREE.ConeGeometry(1.1, 5, 18, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2cc, transparent: true, opacity: .07, depthWrite: false, side: THREE.DoubleSide }));
+  stråle.rotation.x = -Math.PI / 2; stråle.position.set(0, 1.4, 2.5); g.add(stråle);
+  kropp.castShadow = hode.castShadow = true;
+  g.visible = false; g.userData = { mat }; scene.add(g); return g;
+}
+const andre = { m: lagAvatar(), x: 0, z: 0, y: 0, yaw: 0, et: null, hj: 5, k: 0, grace: 0, navn: 'Spiller 2' };
+function settAvatarNavn() {
+  const g = andre.m, farge = andre.navn === 'Spiller 1' ? '#4aa3ff' : '#ff9a3c';
+  if (g.userData.skilt) g.remove(g.userData.skilt);
+  const s = label(andre.navn, farge); s.position.y = 2.25; s.scale.set(1.3, .32, 1); g.add(s); g.userData.skilt = s;
+  g.userData.mat.color.set(farge);
+}
+let nettT = 0;
+function nettOppdater(dt) {
+  andre.grace = Math.max(0, andre.grace - dt);
+  const aktiv = iNett();
+  andre.m.visible = aktiv && !!cur && andre.et === (UTE.aktiv ? 'ute' : cur.key);
+  if (!aktiv || !cur) return;
+  const k = 1 - Math.exp(-14 * dt), p = andre.m.position;
+  p.x += (andre.x - p.x) * k; p.y += (andre.y - p.y) * k; p.z += (andre.z - p.z) * k; andre.m.rotation.y = turn(andre.m.rotation.y, andre.yaw + Math.PI, k);
+  if (erGjest()) { const q = 1 - Math.exp(-12 * dt);   // robotene glir mot posisjonene fra verten
+    for (const key in L) for (const r of L[key].roboter) if (r.tx != null) { r.m.position.x += (r.tx - r.m.position.x) * q; r.m.position.z += (r.tz - r.m.position.z) * q; r.m.rotation.y = turn(r.m.rotation.y, r.try, q); } }
+  nettT -= dt; if (nettT > 0) return; nettT = .05;   // 20 ganger i sekundet
+  nettSend({ t: 'pos', x: +player.x.toFixed(2), z: +player.z.toFixed(2), y: +player.y.toFixed(2), yaw: +player.yaw.toFixed(3), et: UTE.aktiv ? 'ute' : cur.key, hj: player.hjerter });
+  if (!erGjest()) { const r = {};
+    for (const key in L) r[key] = L[key].roboter.map(b => [+b.m.position.x.toFixed(2), +b.m.position.z.toFixed(2), +b.m.rotation.y.toFixed(2), b.m.visible ? 1 : 0, b.liv, b.max, b.state === 'jakt' ? 1 : 0, b.borte ? 1 : 0]);
+    nettSend({ t: 'verden', r }); }
+}
+
+// ---------- Grafikkvalg: lav / middels / høy ----------
+const GRAFIKK = { niva: TOUCH.på ? 'lav' : 'middels', fps: false };   // mobiler er svakere: start på lav
+try { Object.assign(GRAFIKK, JSON.parse(localStorage.getItem('okbot-grafikk') || '{}')); } catch (e) {}
+function brukGrafikk() {
+  const n = GRAFIKK.niva, dpr = window.devicePixelRatio || 1;
+  renderer.setPixelRatio(n === 'hoy' ? Math.min(dpr, 2) : n === 'middels' ? Math.min(dpr, 1.25) : Math.min(dpr, 1) * .8);
+  resize();
+  const skygge = n !== 'lav';
+  renderer.shadowMap.enabled = skygge; renderer.shadowMap.type = n === 'hoy' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  lykt.castShadow = skygge;
+  const ms = n === 'hoy' ? 1024 : 512;
+  if (lykt.shadow.mapSize.x !== ms) { lykt.shadow.mapSize.set(ms, ms); if (lykt.shadow.map) { lykt.shadow.map.dispose(); lykt.shadow.map = null; } }
+  const ant = n === 'hoy' ? 4 : n === 'middels' ? 3 : 2;   // antall lamper som lyser samtidig
+  while (POOL.length > ant) scene.remove(POOL.pop());
+  while (POOL.length < ant) { const l = new THREE.PointLight(0xffc98a, 0, 9, 2); scene.add(l); POOL.push(l); }
+  poolT = 0;
+  scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+  $('fps').hidden = !GRAFIKK.fps;
+}
+const lagreGrafikk = () => { try { localStorage.setItem('okbot-grafikk', JSON.stringify(GRAFIKK)); } catch (e) {} };
+$('graf').value = GRAFIKK.niva; $('fpsP').checked = GRAFIKK.fps;
+$('graf').onchange = e => { GRAFIKK.niva = e.target.value; lagreGrafikk(); brukGrafikk(); };
+$('fpsP').onchange = e => { GRAFIKK.fps = e.target.checked; lagreGrafikk(); $('fps').hidden = !GRAFIKK.fps; };
+brukGrafikk();
+let fpsN = 0, fpsT = 0;
+
+let drag = false, lastX = null, lastY = null, ignorerTil = 0;
+let downX = 0, downY = 0, downT = 0, flyttet = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('mousedown', e => {
+  if (state === 'seier') { if (e.button === 0 && document.pointerLockElement !== canvas) { drag = true; lastX = null; flyttet = 0; downT = performance.now(); lock(); } return; }
+  if (state !== 'spill') return;
+  if (e.button === 2) { plukkOpp(); return; }   // høyreklikk: plukk opp
+  if (e.button !== 0) return;
+  if (document.pointerLockElement === canvas) { kast(); return; }   // låst mus: hvert klikk kaster
+  drag = true; lastX = null; flyttet = 0; downT = performance.now(); lock();
+});
+addEventListener('mouseup', e => {
+  // dra-for-å-se: et kort klikk uten å dra kaster en boks
+  if (drag && state === 'spill' && !MUS.laas && document.pointerLockElement !== canvas && flyttet < 6 && performance.now() - downT < 400) kast();
+  drag = false;
+});
+addEventListener('mousemove', e => {
+  if (state !== 'spill' && state !== 'seier') { lastX = null; return; }
+  let mx, my;
+  if (document.pointerLockElement === canvas) {
+    if (performance.now() < ignorerTil) return;            // like etter låsing kommer ofte feil-hopp
+    mx = e.movementX || 0; my = e.movementY || 0;
+    if (Math.abs(mx) > 300 || Math.abs(my) > 300) return;  // filtrer bort urimelige hopp
+    mx = Math.max(-60, Math.min(60, mx)); my = Math.max(-60, Math.min(60, my));
+  } else {
+    if (!drag) { lastX = null; return; }                   // ikke låst: se rundt mens knappen holdes inne
+    if (lastX === null) { lastX = e.clientX; lastY = e.clientY; return; }
+    mx = e.clientX - lastX; my = e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; flyttet += Math.abs(mx) + Math.abs(my);
+  }
+  const k = CFG.mus * MUS.sens;
+  player.yaw -= mx * k; player.pitch -= my * k * (MUS.invY ? -1 : 1);
+  player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+});
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  ignorerTil = performance.now() + 150;
+  document.body.classList.toggle('ulast', !locked);
+  if (!locked && wasLocked && (state === 'spill' || state === 'seier')) pause();
+  wasLocked = locked;
+});
+
+// ---------- Berøringsskjerm (mobil og nettbrett) ----------
+// Venstre del av skjermen: styrespak som dukker opp der tommelen lander. Høyre del: dra for å se,
+// trykk kort for å kaste. Knappene har egne lyttere, så to tomler kan brukes samtidig.
+function fullskjerm() {
+  const d = document.documentElement, f = d.requestFullscreen || d.webkitRequestFullscreen;
+  if (!f || document.fullscreenElement || document.webkitFullscreenElement) return;
+  try { const p = f.call(d); if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }).catch(() => {}); } catch (e) {}
+}
+function slaPaTouch() { if (TOUCH.på) return; TOUCH.på = true; document.body.classList.add('touch'); }
+addEventListener('touchstart', slaPaTouch, { passive: true, capture: true });
+// en ekte mus slår berøringsmodus av igjen (f.eks. en bærbar PC med berøringsskjerm)
+let sisteTouch = 0;
+addEventListener('mousemove', e => { if (TOUCH.på && !e.sourceCapabilities?.firesTouchEvents && (e.movementX || e.movementY) && performance.now() - sisteTouch > 1000 && !matchMedia('(pointer: coarse)').matches) { TOUCH.på = false; document.body.classList.remove('touch'); } });
+const STIKK_R = 55;
+const tStikk = { id: null, x0: 0, y0: 0 }, tSe = { id: null, x: 0, y: 0, t0: 0, flyttet: 0 };
+function stikkSett(x, y) {
+  let dx = x - tStikk.x0, dy = y - tStikk.y0; const l = Math.hypot(dx, dy);
+  if (l > STIKK_R) { dx *= STIKK_R / l; dy *= STIKK_R / l; }
+  const n = Math.min(1, l / STIKK_R), dod = .15;   // dødsone i midten
+  const m = n < dod ? 0 : (n - dod) / (1 - dod);    // 0..1, hvor fort
+  TOUCH.s = l ? dx / Math.min(l, STIKK_R) * m : 0;
+  TOUCH.f = l ? -dy / Math.min(l, STIKK_R) * m : 0;
+  TOUCH.lop = l > STIKK_R * 1.6;   // dra langt utenfor ringen for å løpe
+  $('stikk').classList.toggle('lop', TOUCH.lop);
+  $('stikkKnott').style.transform = `translate(${dx}px,${dy}px)`;
+}
+function stikkSlipp() { tStikk.id = null; TOUCH.f = TOUCH.s = 0; TOUCH.lop = false; $('stikk').classList.remove('on', 'lop'); $('stikkKnott').style.transform = ''; }
+canvas.addEventListener('touchstart', e => {
+  e.preventDefault(); sisteTouch = performance.now(); slaPaTouch();
+  if (state !== 'spill' && state !== 'seier') return;
+  for (const p of e.changedTouches) {
+    if (p.clientX < innerWidth * .45 && tStikk.id === null) {
+      Object.assign(tStikk, { id: p.identifier, x0: p.clientX, y0: p.clientY });
+      const s = $('stikk'); s.style.left = p.clientX + 'px'; s.style.top = p.clientY + 'px'; s.classList.add('on'); stikkSett(p.clientX, p.clientY);
+    } else if (tSe.id === null) Object.assign(tSe, { id: p.identifier, x: p.clientX, y: p.clientY, t0: performance.now(), flyttet: 0 });
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault(); sisteTouch = performance.now();
+  if (state !== 'spill' && state !== 'seier') return;
+  for (const p of e.changedTouches) {
+    if (p.identifier === tStikk.id) stikkSett(p.clientX, p.clientY);
+    else if (p.identifier === tSe.id) {
+      const mx = p.clientX - tSe.x, my = p.clientY - tSe.y; tSe.x = p.clientX; tSe.y = p.clientY; tSe.flyttet += Math.abs(mx) + Math.abs(my);
+      const k = CFG.mus * MUS.sens * 1.6;
+      player.yaw -= mx * k; player.pitch -= my * k * (MUS.invY ? -1 : 1);
+      player.pitch = Math.max(-1.4, Math.min(1.4, player.pitch));
+    }
+  }
+}, { passive: false });
+function touchSlutt(e) {
+  e.preventDefault(); sisteTouch = performance.now();
+  for (const p of e.changedTouches) {
+    if (p.identifier === tStikk.id) stikkSlipp();
+    else if (p.identifier === tSe.id) {
+      if (e.type === 'touchend' && state === 'spill' && tSe.flyttet < 10 && performance.now() - tSe.t0 < 300) kast();   // kort trykk kaster
+      tSe.id = null;
+    }
+  }
+}
+canvas.addEventListener('touchend', touchSlutt, { passive: false });
+canvas.addEventListener('touchcancel', touchSlutt, { passive: false });
+// Knappene: reager på berøringen med en gang (ikke vent på "click"), og hold Hopp inne for å hoppe igjen
+function tKnapp(id, ned, opp) {
+  const b = $(id);
+  b.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); sisteTouch = performance.now(); b.classList.add('inne'); if (state === 'spill' || state === 'seier' && b.dataset.ute) ned(); }, { passive: false });
+  const slipp = e => { e.preventDefault(); b.classList.remove('inne'); if (opp) opp(); };
+  b.addEventListener('touchend', slipp, { passive: false }); b.addEventListener('touchcancel', slipp, { passive: false });
+  b.addEventListener('click', () => { if (state === 'spill' || state === 'seier' && b.dataset.ute) { ned(); if (opp) setTimeout(opp, 120); } });   // mus/penn
+}
+tKnapp('tKast', kast);
+tKnapp('tHopp', () => { keys.Space = true; }, () => { keys.Space = false; });
+tKnapp('tPlukk', plukkOpp);
+tKnapp('tBoks', () => {
+  const har = [1, 2, 3].filter(harBoks); if (!har.length) { say('Du har ingen bokser.', 1.4); return; }
+  const nb = nesteBoks(); velgBoks(har[(har.indexOf(nb) + 1) % har.length]);
+});
+tKnapp('tTing', () => { $('kart').classList.remove('on'); $('inv').classList.toggle('on'); drawInv(); });
+tKnapp('tKart', () => { $('inv').classList.remove('on'); $('kart').classList.toggle('on'); drawMap(); });
+tKnapp('tPause', () => { stikkSlipp(); tSe.id = null; keys.Space = false; pause(); });
+// i seiersverdenen er bare gå, se, hopp og pause med
+const tVisUte = () => { for (const id of ['tKast', 'tPlukk', 'tBoks', 'tKart', 'tTing']) $(id).hidden = state === 'seier'; };
+
+// =====================================================================
+//  SEIERSVERDENEN: ute i snøen om natta, med stjerner, måne og fyrverkeri.
+//  Ligger langt unna husets koordinater (UTE.o) så lampene inne ikke lyser her.
+// =====================================================================
+const UTE = { aktiv: false, g: null, o: { x: 1000, z: 1000 }, fyr: [], fyrT: 1, hinder: [], html: '' };
+function lagUte() {
+  const g = new THREE.Group(), O = UTE.o; UTE.g = g; g.visible = false; scene.add(g);
+  UTE.fog = new THREE.Fog(0x0d1838, 35, 170); UTE.bg = new THREE.Color(0x050b20);
+  const bakke = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshStandardMaterial({ color: 0xd3deec, roughness: 1 }));
+  bakke.rotation.x = -Math.PI / 2; bakke.position.set(O.x, 0, O.z); bakke.receiveShadow = true; g.add(bakke);
+  const sti = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 14), new THREE.MeshStandardMaterial({ color: 0xaebbd0, roughness: 1 }));
+  sti.rotation.x = -Math.PI / 2; sti.position.set(O.x, .01, O.z - 7); g.add(sti);
+  // stjerner: to lag som blinker i utakt, og et svakt melkeveibånd
+  const prikker = (n, lag, farge, str, op) => { const pos = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) { const [x, y, z] = lag(); pos[k * 3] = O.x + x * 190; pos[k * 3 + 1] = y * 190; pos[k * 3 + 2] = O.z + z * 190; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: farge, size: str, sizeAttenuation: false, fog: false, transparent: true, opacity: op, depthWrite: false }));
+    p.frustumCulled = false; g.add(p); return p; };
+  const himmel = () => { const a = Math.random() * Math.PI * 2, h = Math.asin(.04 + .96 * Math.random()); return [Math.cos(a) * Math.cos(h), Math.sin(h), Math.sin(a) * Math.cos(h)]; };
+  const nb = new THREE.Vector3(.35, .45, .82).normalize(), v = new THREE.Vector3();
+  const band = () => { for (;;) { v.set(Math.random() - .5, Math.random() - .5, Math.random() - .5); v.addScaledVector(nb, -v.dot(nb)).normalize();
+    v.addScaledVector(nb, (Math.random() + Math.random() + Math.random() - 1.5) * .09).normalize(); if (v.y > .03) return [v.x, v.y, v.z]; } };
+  UTE.stjerner = [prikker(700, himmel, 0xffffff, 2.6, 1), prikker(900, himmel, 0xc9dcff, 1.7, .8), prikker(2600, band, 0xa9bcff, 1.3, .45)];
+  // månen med en myk glorie
+  const maanePos = new THREE.Vector3(O.x - 55, 80, O.z - 120);
+  const mn = new THREE.Mesh(new THREE.SphereGeometry(7, 24, 16), new THREE.MeshBasicMaterial({ color: 0xfff4d6, fog: false })); mn.position.copy(maanePos); g.add(mn);
+  const glorie = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canv(128, 128, c => { const gr = c.createRadialGradient(64, 64, 8, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,240,200,.55)'); gr.addColorStop(1, 'rgba(255,240,200,0)'); c.fillStyle = gr; c.fillRect(0, 0, 128, 128); })), fog: false, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  glorie.position.copy(maanePos); glorie.scale.set(60, 60, 1); g.add(glorie);
+  // huset dere rømte fra, med lys i noen av vinduene og døra på gløtt
+  const hus = new THREE.Group(); hus.position.set(O.x, 0, O.z + 6.5); g.add(hus);
+  box(hus, 18, 8, 13, M(0x2e2622, { roughness: .9 }), 0, 4, 0);
+  const tak = new THREE.Mesh(new THREE.ConeGeometry(13, 5.5, 4, 1), M(0xdfe7f2, { roughness: 1 })); tak.rotation.y = Math.PI / 4; tak.scale.set(1, 1, .75); tak.position.y = 10.75; hus.add(tak);
+  box(hus, 1.2, 3.4, 1.2, M(0x5a2d22), 5, 11, 2);
+  const lys = new THREE.MeshBasicMaterial({ color: 0xffc46b }), mork = new THREE.MeshBasicMaterial({ color: 0x141826 }), ramme = M(0x1b1512);
+  for (const [y, xs] of [[2.4, [-7, -4, 4, 7]], [5.8, [-7, -3.5, 0, 3.5, 7]]]) for (const x of xs) {
+    box(hus, 1.4, 1.6, .1, Math.random() < .6 ? lys : mork, x, y, -6.55); box(hus, .1, 1.6, .14, ramme, x, y, -6.58); box(hus, 1.4, .1, .14, ramme, x, y, -6.58); }
+  box(hus, 1.4, 2.4, .1, new THREE.MeshBasicMaterial({ color: 0xffb35c }), 0, 1.2, -6.55);
+  box(hus, 3.2, .25, 1.4, M(0x6b6f78), 0, .12, -7.2);
+  const verandaLys = new THREE.PointLight(0xffb35c, 1.4, 11, 2); verandaLys.position.set(0, 2.9, -7.6); hus.add(verandaLys);
+  // grantrær med snø (instanser: få tegnekall)
+  const deler = [[new THREE.CylinderGeometry(.22, .3, 1.2, 7).translate(0, .6, 0), M(0x4a3424)],
+    [new THREE.ConeGeometry(1.6, 2.2, 9).translate(0, 2, 0), M(0x1c3b2b)], [new THREE.ConeGeometry(1.25, 1.9, 9).translate(0, 3.1, 0), M(0x1f4230)],
+    [new THREE.ConeGeometry(.85, 1.6, 9).translate(0, 4.1, 0), M(0x22472f)], [new THREE.ConeGeometry(.5, .7, 9).translate(0, 4.65, 0), M(0xeef3fa)],
+    [new THREE.ConeGeometry(1.0, .55, 9).translate(0, 3.6, 0), M(0xeef3fa)]];
+  const traer = [];
+  for (let i = 0; i < 400 && traer.length < 60; i++) { const a = Math.random() * Math.PI * 2, r = 12 + Math.random() * 62, x = O.x + Math.cos(a) * r, z = O.z + Math.sin(a) * r;
+    if (x > O.x - 12 && x < O.x + 12 && z > O.z - 3 && z < O.z + 16) continue;   // ikke i huset
+    if (Math.abs(x - O.x) < 4 && z < O.z && z > O.z - 22) continue;              // ikke på stien
+    if (traer.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 3.2)) continue;
+    traer.push([x, z, .8 + Math.random() * .8]); }
+  const d = new THREE.Object3D();
+  for (const [geo, mat] of deler) { const im = new THREE.InstancedMesh(geo, mat, traer.length);
+    traer.forEach(([x, z, sk], i) => { d.position.set(x, 0, z); d.rotation.set(0, i, 0); d.scale.setScalar(sk); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+    im.castShadow = true; g.add(im); }
+  for (const [x, z, sk] of traer) UTE.hinder.push([x, z, .5 * sk]);
+  // en snømann ved stien
+  const sm = new THREE.Group(), sno = M(0xf4f7fb, { roughness: .9 }), kull = M(0x111111);
+  sm.position.set(O.x + 4.5, 0, O.z - 7); sm.rotation.y = -.5; g.add(sm);
+  const kule = (r, y) => { const k = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), sno); k.position.y = y; sm.add(k); };
+  kule(.85, .75); kule(.62, 1.95); kule(.44, 2.85);
+  for (const sx of [-.15, .15]) { const o = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), kull); o.position.set(sx, 2.95, -.4); sm.add(o); }
+  for (const y of [1.75, 2.0, 2.25]) { const o = new THREE.Mesh(new THREE.SphereGeometry(.05, 8, 6), kull); o.position.set(0, y, -.6); sm.add(o); }
+  const nese = new THREE.Mesh(new THREE.ConeGeometry(.07, .4, 10), M(0xff7a1a)); nese.rotation.x = -Math.PI / 2; nese.position.set(0, 2.85, -.6); sm.add(nese);
+  cyl(sm, .3, .3, .45, kull, 0, 3.45, 0); cyl(sm, .45, .45, .05, kull, 0, 3.22, 0);
+  UTE.hinder.push([sm.position.x, sm.position.z, .9]);
+  // snø som faller rundt spilleren
+  const n = 1400, pos = new Float32Array(n * 3);
+  for (let k = 0; k < n; k++) { pos[k * 3] = (Math.random() - .5) * 60; pos[k * 3 + 1] = Math.random() * 25; pos[k * 3 + 2] = (Math.random() - .5) * 60; }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  UTE.sno = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85, depthWrite: false }));
+  UTE.sno.frustumCulled = false; UTE.snoBase = pos.slice(); g.add(UTE.sno);
+}
+function gaUt(h1, txt, html) {
+  if (!UTE.g) lagUte();
+  const O = UTE.o; UTE.html = html; UTE.aktiv = true; state = 'seier'; musJakt = false; closePanels();
+  if (cur) cur.group.visible = false; UTE.g.visible = true;
+  for (const sp of SPOK) sp.visible = false; konge.visible = false;
+  Object.assign(player, { x: O.x + (NETT.rolle === 'gjest' && iNett() ? 1.4 : 0), z: O.z - 2.6, y: 0, vy: 0, yaw: 0, pitch: .5, grace: 99, onGround: true });
+  venn.m.visible = !venn.ond; venn.lys.intensity = 0; venn.m.userData.metal.emissive.setHex(0); venn.m.position.set(player.x + 1.2, 0, player.z - .4);
+  scene.fog = UTE.fog; scene.background = UTE.bg; hemi.intensity = .5; maane.intensity = .6; lykt.visible = false;
+  $('seierT').textContent = h1; $('seierP').textContent = txt;
+  $('seierS').textContent = `Se opp på stjernene! Trykk ${TOUCH.på ? '❚❚' : 'Esc'} når du vil spille igjen.`;
+  $('seier').classList.add('on'); $('seier').classList.remove('liten'); UTE.kortT = 10;
+  document.body.classList.add('seier', 'spiller'); tVisUte(); hud(); UTE.fyrT = .4;
+  say('Ok-bot: «OK! OK! OK! Vi er ute! Se på stjernene!»', 5, true);
+}
+function forlatUte() {
+  if (!UTE.aktiv) return;
+  UTE.aktiv = false; UTE.g.visible = false; lykt.visible = true; venn.m.visible = true;
+  for (const f of UTE.fyr) { UTE.g.remove(f.p); f.p.geometry.dispose(); f.p.material.dispose(); } UTE.fyr = [];
+  $('seier').classList.remove('on'); document.body.classList.remove('seier'); tVisUte();
+}
+function uteHit(x, z) {
+  const O = UTE.o;
+  if (Math.hypot(x - O.x, z - O.z) > 78) return true;
+  if (x > O.x - 9.4 && x < O.x + 9.4 && z > O.z - .3 && z < O.z + 13.4) return true;
+  return UTE.hinder.some(([hx, hz, r]) => Math.hypot(x - hx, z - hz) < r + RAD);
+}
+function uteOppdater(dt) {   // gå rundt ute (ingen fiender her)
+  let f = 0, s = 0;
+  if (keys.KeyW || keys.ArrowUp) f++; if (keys.KeyS || keys.ArrowDown) f--; if (keys.KeyD) s++; if (keys.KeyA) s--;
+  if (keys.ArrowLeft) player.yaw += 2.2 * dt; if (keys.ArrowRight) player.yaw -= 2.2 * dt;
+  f += TOUCH.f; s += TOUCH.s;
+  const sp = (keys.ShiftLeft || keys.ShiftRight || TOUCH.lop) ? CFG.lopefart : CFG.fart, len = Math.max(1, Math.hypot(f, s));
+  const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw), vx = (-sy * f + cy * s) / len * sp, vz = (-cy * f - sy * s) / len * sp;
+  if (!uteHit(player.x + vx * dt, player.z)) player.x += vx * dt;
+  if (!uteHit(player.x, player.z + vz * dt)) player.z += vz * dt;
+  if (keys.Space && player.onGround) { player.vy = CFG.hopp; player.onGround = false; }
+  player.vy -= 18 * dt; player.y += player.vy * dt;
+  if (player.y <= 0) { player.y = 0; player.vy = 0; player.onGround = true; }
+  if ((f || s) && player.onGround) player.bob += dt * sp * 2.2;
+  UTE.kortT -= dt; if (UTE.kortT <= 0) $('seier').classList.add('liten');
+}
+const FYRFARGER = [0xff4d6d, 0x3cf08a, 0xffd34d, 0x5fb4ff, 0xd77bff, 0xffffff, 0xff9a3c];
+function fyrverkeri() {
+  const O = UTE.o, n = 110, pos = new Float32Array(n * 3), vel = [];
+  const c = [O.x + rnd(-45, 45), rnd(30, 52), O.z - rnd(45, 95)];
+  for (let k = 0; k < n; k++) { pos.set(c, k * 3); const v = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().multiplyScalar(rnd(7, 12)); vel.push(v); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: FYRFARGER[Math.floor(Math.random() * FYRFARGER.length)], size: 3.2, sizeAttenuation: false, fog: false,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  p.frustumCulled = false; UTE.g.add(p); UTE.fyr.push({ p, vel, liv: 0 });
+  const avst = Math.hypot(c[0] - player.x, c[2] - player.z);
+  if (ac) setTimeout(() => { tone(90, .35, 'square', .03, -.6); tone(1600, .04, 'square', .015); }, avst * 4);   // lyden kommer litt etter lyset
+}
+function uteAnimer(dt) {
+  const [a, b] = UTE.stjerner; a.material.opacity = .82 + .18 * Math.sin(t * 1.3); b.material.opacity = .55 + .3 * Math.sin(t * 2.1 + 1);
+  UTE.fyrT -= dt; if (UTE.fyrT <= 0) { UTE.fyrT = rnd(.5, 1.7); fyrverkeri(); }
+  for (let i = UTE.fyr.length - 1; i >= 0; i--) { const f = UTE.fyr[i], pa = f.p.geometry.attributes.position, arr = pa.array; f.liv += dt;
+    const demp = Math.max(0, 1 - 1.3 * dt);
+    f.vel.forEach((v, k) => { v.y -= 5 * dt; v.multiplyScalar(demp); arr[k * 3] += v.x * dt; arr[k * 3 + 1] += v.y * dt; arr[k * 3 + 2] += v.z * dt; });
+    pa.needsUpdate = true; f.p.material.opacity = Math.max(0, 1 - f.liv / 2.4);
+    if (f.liv > 2.4) { UTE.g.remove(f.p); f.p.geometry.dispose(); f.p.material.dispose(); UTE.fyr.splice(i, 1); } }
+  // snøen faller og følger spilleren
+  const sa = UTE.sno.geometry.attributes.position, sp = sa.array, base = UTE.snoBase, w = (v, m) => ((v % m) + m) % m - m / 2;
+  for (let k = 0; k < sp.length; k += 3) {
+    sp[k] = player.x + w(base[k] + Math.sin(t * .5 + k) * .6 - player.x, 60);
+    sp[k + 1] = 25 - (((25 - base[k + 1]) + t * 1.1) % 25);
+    sp[k + 2] = player.z + w(base[k + 2] + Math.cos(t * .4 + k) * .6 - player.z, 60); }
+  sa.needsUpdate = true;
+  // Ok-bot danser ved siden av deg
+  if (venn.m.visible) { const m = venn.m, sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    const mx = player.x + cy * 1.3 - sy * .8, mz = player.z - sy * 1.3 - cy * .8, k = 1 - Math.exp(-3 * dt);
+    m.position.x += (mx - m.position.x) * k; m.position.z += (mz - m.position.z) * k; m.position.y = Math.abs(Math.sin(t * 5)) * .35;
+    m.rotation.y = Math.atan2(player.x - m.position.x, player.z - m.position.z) + Math.sin(t * 3) * .6; }
+}
+
+// ---------- Hovedløkka ----------
+let last = performance.now();
+// Støv som svever i lufta (følger verden, ikke kameraet)
+const STOV = (() => {
+  const n = 240, pos = new Float32Array(n * 3), base = [];
+  for (let i = 0; i < n; i++) base.push([rnd(0, 14), rnd(.2, 2.8), rnd(0, 14), rnd(0, 100)]);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd9cbb0, size: .022, transparent: true, opacity: .5, depthWrite: false }));
+  p.frustumCulled = false; scene.add(p); return { geo, pos, base, n };
+})();
+function oppdaterStov() {
+  const { pos, base, n, geo } = STOV, w = v => ((v % 14) + 14) % 14 - 7;
+  for (let i = 0; i < n; i++) { const b = base[i];
+    pos[i * 3] = player.x + w(b[0] + Math.sin(t * .13 + b[3]) * .6 + t * .04 - player.x);
+    pos[i * 3 + 1] = b[1] + Math.sin(t * .2 + b[3]) * .15;
+    pos[i * 3 + 2] = player.z + w(b[2] + Math.cos(t * .11 + b[3]) * .6 - player.z); }
+  geo.attributes.position.needsUpdate = true;
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  const ekte = (now - last) / 1000, dt = Math.min(.05, ekte); last = now; t += dt;
+  if (GRAFIKK.fps) { fpsN++; fpsT += ekte; if (fpsT >= .5) { $('fps').textContent = `${Math.round(fpsN / fpsT)} bilder/s`; fpsN = 0; fpsT = 0; } }
+  if (state === 'spill') update(dt); else if (state === 'seier') uteOppdater(dt);
+  if (UTE.aktiv) uteAnimer(dt);
+  msgT -= dt; if (msgT <= 0) $('msg').classList.remove('on');
+  hand.visible = antBokser() > 0 && state === 'spill'; if (hand.visible) hand.material = CANMAT[nesteBoks()];
+  oppdaterLamper(dt); oppdaterStov(); nettOppdater(dt);
+  camera.position.set(player.x, EYE + player.y + Math.sin(player.bob) * .05, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  renderer.render(scene, camera);
+}
+reset();
+brukFarger();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
