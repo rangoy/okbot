@@ -1418,6 +1418,7 @@ function besvim() {   // i multiplayer: våkn opp ved starten i stedet for å ta
   say('Du besvimte, men våknet ved starten med fulle hjerter.', 3.5); hud();
 }
 function skade(kilde) {
+  if (JUKS.udodelig) { player.grace = 2.5; if (kilde) kilde.stun = 1.6; return false; }   // juksekode: udødelig
   player.hjerter--; hud(); SFX.au(); $('au').style.opacity = 1; setTimeout(() => { $('au').style.opacity = 0; }, 160);
   if (player.hjerter <= 0) { if (iNett()) { besvim(); return false; } tapt(); return true; }
   player.grace = 2.5; kilde.stun = 1.6;
@@ -2666,8 +2667,87 @@ function loop(now) {
   camera.rotation.set(player.pitch, player.yaw, 0);
   renderer.render(scene, camera);
 }
+// =====================================================================
+//  JUKSEKODER for testing: skriv juks.hjelp() i nettleserkonsollen (F12)
+// =====================================================================
+const JUKS = { udodelig: false };
+function juksFlytt(lv, x, z) {   // teleporter til ruta (x,z) eller en ledig nabo
+  if (cur !== lv) setFloor(lv.key);
+  const c = [[x, z], ...NB4.map(([dx, dz]) => [x + dx, z + dz])].find(([a, b]) => !blokk(lv, a, b)) || [x, z];
+  Object.assign(player, { x: center(c[0]), z: center(c[1]), y: 0, vy: 0, lastCh: cellAt(lv, c[0], c[1]), grace: 2 });
+  if (!venn.ond) { venn.m.position.set(player.x + .5, 0, player.z + .5); venn.path = []; }
+  return `Flyttet til ${lv.def.navn} (${c[0]}, ${c[1]})`;
+}
+const juks = window.juks = {
+  hjelp() {
+    console.log(`%cOK-bot juksekoder%c  (skriv i konsollen, f.eks. juks.krystaller())
+  juks.krystaller(n)    gi n krystaller (standard: alle)
+  juks.hjerter(n)       sett antall hjerter (standard: 7)
+  juks.udodelig(på)     ingen skade (standard: på)
+  juks.bokser(n)        n bokser av hver type (standard: 20)
+  juks.lykt()           sterkeste lommelykt
+  juks.dorer()          lås opp alle låste dører, også bossdøra
+  juks.roboter()        knus alle vanlige roboter for godt (siste slipper krystall)
+  juks.etasje(navn)     gå til etasje: ${Object.keys(L).join(', ')}
+  juks.kiste()          teleporter til den gjemte kisten
+  juks.brukKiste()      gi alle krystaller og bruk kisten (gir bossnøkkel, vekker bossen)
+  juks.boss()           teleporter til bossdøra
+  juks.drepBoss()       knus bossen (slipper den gylne nøkkelen)
+  juks.utnokkel()       gi den gylne nøkkelen
+  juks.utgang()         teleporter til inngangsdøra
+  juks.vinn()           vinn med en gang
+  juks.sluttkamp()      hopp rett til bossen: krystaller, kiste, dør åpen, ved bossen
+  juks.info()           vis status`, 'font-weight:bold;color:#3cf08a', '');
+    return 'OK!';
+  },
+  krystaller(n) { inv.krystaller = n == null ? target : n; hud(); sjekkSlutt(); return `${inv.krystaller} av ${target} krystaller`; },
+  hjerter(n = 7) { player.hjerter = n; hud(); return `${n} hjerter`; },
+  udodelig(på = true) { JUKS.udodelig = !!på; return `Udødelig: ${JUKS.udodelig ? 'på' : 'av'}`; },
+  bokser(n = 20) { inv.bokser = n; inv.kraft = { 2: n, 3: n }; hud(); return `${n} bokser av hver type`; },
+  lykt() { lyktNivaa = 3; settLykt(); return 'Sterkeste lommelykt'; },
+  dorer() { let n = 0; for (const lv of Object.values(L)) for (const d of lv.dorer) if (d.laas) { dorLaasOpp(lv, d, true); n++; }
+    inv.nokler = []; hud(); return `${n} dører låst opp`; },
+  roboter() {
+    if (erGjest()) return 'Bare verten kan knuse roboter';
+    let n = 0;
+    for (const lv of Object.values(L)) for (const r of lv.roboter) {
+      if (r.okbot || r.boss) continue;
+      for (let i = 0; i < 20 && !r.borte; i++) { r.dead = 0; r.liv = 1; treff(r, lv, 99); }
+      n++;
+    }
+    return `${n} roboter knust`;
+  },
+  etasje(navn) {
+    const lv = L[navn]; if (!lv) return `Finnes ikke. Velg: ${Object.keys(L).join(', ')}`;
+    const s = lv.spes.S || lv.spes.O || lv.spes.N || [1, 1]; return juksFlytt(lv, s[0], s[1]);
+  },
+  kiste() { const k = BOSS.kiste; if (!k) return 'Ingen kiste (sluttkampen er av)'; return juksFlytt(k.lv, toCell(k.x), toCell(k.z)); },
+  brukKiste() { if (!BOSS.kiste) return 'Ingen kiste (sluttkampen er av)'; inv.krystaller = Math.max(inv.krystaller, target); sjekkSlutt(); brukKiste(true); return 'Kisten er brukt'; },
+  boss() {
+    const d = BOSS.dor; if (!d) return BOSS.celle ? juksFlytt(BOSS.lv, ...BOSS.celle) : 'Ingen boss';
+    const ute = NB4.map(([dx, dz]) => [d.x + dx, d.z + dz]).find(([x, z]) => !blokk(BOSS.lv, x, z) && !BOSS.rom.has(z * BOSS.lv.w + x));
+    return juksFlytt(BOSS.lv, ...(ute || [d.x, d.z]));
+  },
+  drepBoss() {
+    const r = BOSS.r; if (!r) return 'Ingen boss'; if (erGjest()) return 'Bare verten kan knuse bossen';
+    if (BOSS.knust) return 'Bossen er allerede knust';
+    if (!BOSS.kisteBrukt) juks.brukKiste();
+    r.liv = 1; treff(r, BOSS.lv, 99); return 'Bossen er knust';
+  },
+  utnokkel() { if (!BOSS.på) return 'Sluttkampen er av'; if (!BOSS.knust) juks.drepBoss(); taUtNokkel(true); return 'Du har den gylne nøkkelen'; },
+  utgang() { return juksFlytt(INNGANG.lv, INNGANG.x, INNGANG.z); },
+  vinn() { if (state !== 'spill' && state !== 'pause') return 'Start et spill først'; vinn(); return 'Vunnet!'; },
+  sluttkamp() { if (!BOSS.på) return 'Sluttkampen er av'; juks.brukKiste(); juks.dorer(); juks.bokser(); return juks.boss(); },
+  info() {
+    return { state, etasje: cur && cur.key, krystaller: `${inv.krystaller}/${target}`, hjerter: player.hjerter, udodelig: JUKS.udodelig,
+      boss: BOSS.på ? { kisteBrukt: BOSS.kisteBrukt, knust: BOSS.knust, harUtnokkel: BOSS.harUt } : 'av',
+      roboter: Object.fromEntries(Object.values(L).map(lv => [lv.key, lv.roboter.filter(r => !r.borte && !r.boss).length])) };
+  },
+};
+
 reset();
 brukFarger();
+juks.hjelp();
 requestAnimationFrame(loop);
 }
 </script>

@@ -33,6 +33,7 @@ Map generator (maps stored in localStorage), map size, settings sliders (`INNST`
 - Maps are ASCII grids, with cell size `C`=2 and wall height `H`=3. `#` wall, `.` floor, `S` start, `K` crystal spot, `B` can, `R` robot, `N`/`O` stairs down/up. `T H Y U P L X J` are furniture; the lowercase versions may hide a crystal.
 - Code identifiers are in Norwegian (`buildLevel`, `reset`, `update`, `updateRobot`, `dorerOppdater`, `velgLaaser`, `motta`, `nettOppdater`, ...).
 - Performance: static meshes are merged per material (`slaaSammen`), materials are shared through `M()` / `MCACHE`, and walls and floors use InstancedMesh. Doors are created after merging because they move.
+- Cheat codes for testing: `window.juks` (defined just before `reset();`). The list is printed to the console at load and by `juks.hjelp()`. `JUKS.udodelig` makes `skade` a no-op.
 - Testing: run a headless Playwright Chromium with swiftshader. Use a local three.js and inject `window.__t={...}` hooks before `reset();`.
 
 ## Deploy
